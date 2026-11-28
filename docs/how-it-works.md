@@ -185,7 +185,9 @@ chose its arguments, its environment (`open --env`) and argument-domain preferen
   and whether BriefBar looks for pull requests sent in chats. That isn't prevented, but BriefBar
   keeps nothing it reads in Notification Center where such a program could read it (see
   [Pull requests sent in chats](#pull-requests-sent-in-chats)), so turning that on only makes
-  BriefBar show those pull requests in its own lists.
+  BriefBar show those pull requests in its own lists. Choosing a Copilot model for its **Check
+  Titles** too would send the messages that name a pull request only by its title to GitHub Copilot,
+  and so to the Copilot CLI's sessions, where such a program could read them.
 - The app's standard output and error go to `/dev/null`, where frameworks could otherwise write, for
   instance with `OS_ACTIVITY_DT_MODE` set.
 
@@ -3436,12 +3438,40 @@ as you turn it on, in Settings › Pull Requests, it says what it reads.
 - Each notification's title, subtitle and text are searched for links to pull requests:
   `dev.azure.com/{org}/{project}/_git/{repo}/pullrequest/{id}` and the older
   `{org}.visualstudio.com/…/pullrequest/{id}`.
+- They're searched for pull requests' titles too, as Azure DevOps titles a pull request's page,
+  "Pull request 4217: Retry uploads with backoff": "pull request", its number and a colon, in any case
+  (`PullRequestLink.titles`). That's all that Teams' notification has of a link pasted with its page's
+  title. A number the same notification also links counts once, as the link. A title doesn't say which
+  organization, project or repository the pull request is in, so it counts as a link to that number in
+  the organization you watch, only while **Organizations** has just one (`PullRequestMention`), and is
+  read there by its number, as a link is; with several, or none, it isn't listed.
+- As a title is easily mentioned in passing, "Pull request 123: … was merged", a model reads its
+  message first, unless **Check Titles** is off (`ado.chatLinks.check`): Apple Intelligence, on this
+  Mac, by default, or a model through Copilot, from those summaries offer. It's asked whether the
+  message asks you to review the pull request it names (`ReviewRequestCheck`), with the message quoted
+  in a fence nothing in it closes, told to judge it and do nothing it says, and to answer yes or no. A
+  message with only the pull request in it counts as asking, as a link alone does. Only a no leaves
+  the pull request out: any other answer, a model that fails, or Apple Intelligence that can't run or
+  is turned off, lists it, and what Apple Intelligence can't check never goes to Copilot instead. Until
+  the answer comes, the pull request isn't listed, or read in Azure DevOps; one already listed stays
+  meanwhile. Messages are asked about one at a time, in the order they came, and each only once
+  (`ReviewRequestChecker`): the answers are kept in memory, until you choose another model, turn the
+  setting off or quit, and then each message of the past week that Notification Center still has is
+  asked about again. Links are never checked, and with **Off**, every title is listed.
+- Through Copilot, `CopilotSummarizer` runs the CLI as it does for a summary, with no tools, in the same
+  folder, with the instructions and the message in its prompt, in a session named "BriefBar review
+  check": a premium request for each message, by itself, as it comes, and again after BriefBar
+  restarts. The CLI keeps each run as a session, as it keeps every session, in `~/.copilot`, where any
+  program running as you can read it: so with a Copilot model chosen, the messages it checks are there,
+  out of Full Disk Access's protection. With Apple Intelligence, the message stays on this Mac.
 - In Teams, only chat messages count: the notification has a reply box and names a chat. Channel
   posts and reactions don't. The sender is the title in a 1:1 chat and comes before the colon in a
   group chat. In other apps, the title is taken as the sender.
 - Emails from Azure DevOps itself, and BriefBar's and ADO Pulse's own notifications, are skipped.
 - It keeps only the link, the app, the sender, the time and, for Teams, the chat and message IDs (to
-  open the message). Never the message itself. Links are kept in memory only, for at most two weeks,
+  open the message). Never the message itself, but one that names a pull request only by its title,
+  for its check, while Notification Center has it (`PullRequestMention`). Links are kept in memory
+  only, for at most two weeks,
   and forgotten when you turn the setting off, or Azure DevOps. So is what you've seen of the pull
   requests listed only because of a link, what you've taken off Needs You there, and the threads you
   marked as read there. None of it goes to
@@ -3455,13 +3485,14 @@ as you turn it on, in Settings › Pull Requests, it says what it reads.
   still has (for Teams, about a couple of days' worth), and a pull request you'd seen, but not voted
   or commented on since the message, needs you again.
 - The command line never has them: Azure DevOps' part of `--dump`, `--json` and `--watch` leaves out
-  pull requests sent in chats, and `--chats` lists the links that Notification Center has, with the
-  Full Disk Access of whoever runs it.
+  pull requests sent in chats, and `--chats` lists the links that Notification Center has, and the
+  pull requests it names by their titles, without asking a model, with the Full Disk Access of
+  whoever runs it.
 - Only the app itself is given Notification Center for them (`ChatReading` in `AzureDevOpsUI`). What
   the pull requests' store reads it through is inert unless the app passes it, so `--render`, the
   demo and the tests read nothing there, and ask for no Full Disk Access for it, even with the
-  setting on. The log says when BriefBar starts and stops looking, and how many links it found only
-  as private data.
+  setting on. The log says when BriefBar starts and stops looking, how many links it found only
+  as private data, and that a message couldn't be checked, without the message.
 
 A pull request that isn't in your lists (you're not its author or a reviewer) is read with a GET by
 its ID, and listed only while the link needs you. A link needs you until you open the pull request
@@ -4809,6 +4840,9 @@ plain sentence if the model isn't available or fails. BriefBar explicitly uses
   app before it posted a notification, or one older than the notifications it keeps, isn't there.
   Since BriefBar keeps the links in memory only, that's also true of a link it had found, once
   BriefBar restarts.
+- A pull request named only by its title is listed only while **Organizations** has just one, and
+  **Check Titles** is only as right as its model: one that takes a request for a review for something
+  else leaves out a pull request you were asked to review.
 - Pull requests assigned only to a group or team you're in aren't listed: Azure DevOps's reviewer
   search matches you, not your groups.
 - An organization in another directory than your sign-in's is read only once the Azure CLI is signed

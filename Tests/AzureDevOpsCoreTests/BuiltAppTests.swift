@@ -7,7 +7,8 @@ import Testing
 /// The built `BriefBar`, started as LaunchServices starts an app, responsible for itself, has its own Full Disk Access:
 /// then whoever started it chose its environment and reads its output, so it refuses `--chats`, and reads neither
 /// Notification Center nor the copy the environment names, and `--render` draws nothing. The control: started plainly,
-/// as from a shell, it has the permissions of what started it, and lists that copy's made-up link.
+/// as from a shell, it has the permissions of what started it, and lists that copy's made-up link, and the pull request
+/// named by its title.
 @Suite(.serialized) struct BuiltAppTests {
     /// The `BriefBar` built with these tests, beside their bundle.
     static func builtApp() throws -> URL {
@@ -16,8 +17,8 @@ import Testing
         return binary
     }
 
-    /// A folder for its home, and a copy of Notification Center's database in it with one made-up notification: Dana
-    /// sends a link in Slack.
+    /// A folder for its home, and a copy of Notification Center's database in it with two made-up notifications in Slack:
+    /// Dana sends a link, and Sam names another pull request by its page's title.
     private static func withMadeUpNotifications(_ body: (_ home: URL, _ environment: [String: String]) async throws -> Void) async throws {
         let home = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -27,6 +28,12 @@ import Testing
             NotificationRecord.data(app: Chats.slack, title: "Dana Whitfield", body: "Could you look at \(Chats.link) today?",
                                     date: Date().addingTimeInterval(-600)),
             app: Chats.slack, delivered: Date().addingTimeInterval(-600)
+        )
+        try notifications.add(
+            NotificationRecord.data(app: Chats.slack, title: "Sam Rivera",
+                                    body: "Could you review Pull request 31415926: Retry uploads with backoff?",
+                                    date: Date().addingTimeInterval(-300)),
+            app: Chats.slack, delivered: Date().addingTimeInterval(-300)
         )
         notifications.close()
         try await body(home, [
@@ -68,6 +75,10 @@ import Testing
             #expect(listed.status == 0, "\(listed.stderr)")
             #expect(listed.stdout.contains("Dana Whitfield"))
             #expect(listed.stdout.contains("contoso/7"))
+            // Sam's, by its title, without asking a model about it; in the one organization the app watches, if it does.
+            #expect(listed.stdout.contains("1 links to pull requests, 1 named by their title"))
+            #expect(listed.stdout.contains("Sam Rivera"))
+            #expect(listed.stdout.contains("/31415926 (by title)"))
 
             // And Azure DevOps' made-up pull requests, which need no files.
             let demo = try Self.runPlainly(binary, ["--source", "ado", "--json", "--demo"], environment: environment)

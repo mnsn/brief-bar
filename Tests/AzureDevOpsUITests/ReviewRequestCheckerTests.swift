@@ -1,0 +1,144 @@
+import AzureDevOpsCore
+import BriefBarUI
+import Foundation
+import Testing
+@testable import AzureDevOpsUI
+
+/// Whether a message that names a pull request only by its page's title asks you to review it, as the model you chose
+/// answers: one message at a time, each once, and unclear whenever it can't say, so the pull request is listed. Stand-ins
+/// answer for the models, about made-up messages.
+@MainActor
+@Suite struct ReviewRequestCheckerTests {
+    private let appleIntelligence = StorySummaries.appleIntelligenceModel
+
+    private func mention(_ number: Int, _ text: String) -> PullRequestMention {
+        PullRequestMention(
+            number: number, app: "com.tinyspeck.slackmacgap", sender: "Sam Rivera",
+            sentAt: Date(timeIntervalSince1970: 1_790_000_000 + Double(number)), notificationKey: "n\(number)", text: text
+        )
+    }
+
+    private func waitUntil(_ done: () -> Bool) async {
+        let deadline = ContinuousClock.now.advanced(by: waitLimit)
+        while !done(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    /// Apple Intelligence gets each message with the check's instructions, one message at a time, in the order they came,
+    /// and once: asked again, the checker answers from what it said, for that model only.
+    @Test func asksAboutEachMessageOnceInTurn() async {
+        let checker = ReviewRequestChecker()
+        checker.onDeviceUnavailable = { nil }
+        let merged = mention(1, "Sam Rivera: Pull request 1: Fix the retry loop is merged, thanks all")
+        let review = mention(2, "Sam Rivera: could you look at this one? Pull request 2: Retry uploads with backoff")
+        var asked: [String] = []
+        var instructions: Set<String> = []
+        var answering = 0
+        var mostAtOnce = 0
+        checker.askOnDevice = { prompt, told in
+            asked.append(prompt)
+            instructions.insert(told)
+            answering += 1
+            mostAtOnce = max(mostAtOnce, answering)
+            // Long enough for another to start, if one could.
+            try? await Task.sleep(for: .milliseconds(20))
+            answering -= 1
+            return .success(prompt == ReviewRequestCheck.prompt(for: merged.text) ? "No" : "**Yes**")
+        }
+        var told: [(number: Int, verdict: ReviewRequestCheck.Verdict)] = []
+        checker.checked = { mention, verdict in told.append((mention.number, verdict)) }
+
+        checker.check([merged, review], with: appleIntelligence)
+        checker.check([review], with: appleIntelligence)
+        await waitUntil { told.count == 2 }
+        #expect(told.map(\.number) == [1, 2])
+        #expect(told.map(\.verdict) == [.doesNotAsk, .asks])
+        #expect(asked == [ReviewRequestCheck.prompt(for: merged.text), ReviewRequestCheck.prompt(for: review.text)])
+        #expect(instructions == [ReviewRequestCheck.instructions])
+        #expect(mostAtOnce == 1)
+        #expect(checker.verdict(for: merged, model: appleIntelligence) == .doesNotAsk)
+
+        checker.check([merged, review], with: appleIntelligence)
+        #expect(asked.count == 2)
+        #expect(checker.verdict(for: review, model: "claude-haiku-4.5") == nil)
+    }
+
+    /// Whatever keeps a model from answering, and an answer that's neither yes nor no, leave it unclear, so the pull
+    /// request is listed. Apple Intelligence that can't run isn't asked, and the message never goes to Copilot instead.
+    @Test func whatTheModelCantAnswerIsUnclear() async {
+        let message = mention(3, "Sam Rivera: Pull request 3: Retry uploads with backoff")
+        let another = mention(4, "Sam Rivera: Pull request 4: Fix the flaky test")
+        var askedOnDevice = 0
+        var askedCopilot: [(prompt: String, model: String)] = []
+
+        let turnedOff = ReviewRequestChecker()
+        turnedOff.onDeviceUnavailable = { .notEnabled }
+        turnedOff.askOnDevice = { _, _ in
+            askedOnDevice += 1
+            return .success("Yes")
+        }
+        turnedOff.askCopilot = { prompt, model in
+            askedCopilot.append((prompt, model))
+            return .success("Yes")
+        }
+        turnedOff.check([message], with: appleIntelligence)
+        await waitUntil { turnedOff.verdict(for: message, model: appleIntelligence) != nil }
+        #expect(turnedOff.verdict(for: message, model: appleIntelligence) == .unclear)
+        #expect(askedOnDevice == 0)
+        #expect(askedCopilot.isEmpty)
+
+        let busy = ReviewRequestChecker()
+        busy.onDeviceUnavailable = { nil }
+        busy.askOnDevice = { _, _ in .failure(.busy) }
+        busy.check([message], with: appleIntelligence)
+        await waitUntil { busy.verdict(for: message, model: appleIntelligence) != nil }
+        #expect(busy.verdict(for: message, model: appleIntelligence) == .unclear)
+
+        let unsure = ReviewRequestChecker()
+        unsure.askCopilot = { prompt, model in
+            askedCopilot.append((prompt, model))
+            return prompt == ReviewRequestCheck.copilotPrompt(for: message.text) ? .success("It might be.") : .failure(.outOfRequests("You've used this month's premium requests."))
+        }
+        unsure.check([message, another], with: "claude-haiku-4.5")
+        await waitUntil { unsure.verdict(for: another, model: "claude-haiku-4.5") != nil }
+        #expect(unsure.verdict(for: message, model: "claude-haiku-4.5") == .unclear)
+        #expect(unsure.verdict(for: another, model: "claude-haiku-4.5") == .unclear)
+        #expect(askedCopilot.map(\.prompt) == [message, another].map { ReviewRequestCheck.copilotPrompt(for: $0.text) })
+        #expect(askedCopilot.map(\.model) == ["claude-haiku-4.5", "claude-haiku-4.5"])
+    }
+
+    /// Reset, it stops asking: an answer that comes after says nothing, the messages waiting aren't asked about, and each
+    /// is asked about again when it's checked again.
+    @Test func resetForgetsWhatItWasAsking() async {
+        let checker = ReviewRequestChecker()
+        checker.onDeviceUnavailable = { nil }
+        let first = mention(5, "Sam Rivera: could you review Pull request 5: Retry uploads with backoff")
+        let second = mention(6, "Sam Rivera: Pull request 6: Fix the flaky test")
+        var asked: [String] = []
+        var answers: [CheckedContinuation<Result<String, OnDeviceModel.Failure>, Never>] = []
+        checker.askOnDevice = { prompt, _ in
+            asked.append(prompt)
+            return await withCheckedContinuation { answers.append($0) }
+        }
+        var told = 0
+        checker.checked = { _, _ in told += 1 }
+
+        checker.check([first, second], with: appleIntelligence)
+        await waitUntil { answers.count == 1 }
+        checker.reset()
+        answers[0].resume(returning: .success("Yes"))
+        // Time for the answer to arrive, if it would.
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(told == 0)
+        #expect(checker.verdict(for: first, model: appleIntelligence) == nil)
+        #expect(asked == [ReviewRequestCheck.prompt(for: first.text)])
+
+        checker.check([first], with: appleIntelligence)
+        await waitUntil { answers.count == 2 }
+        answers[1].resume(returning: .success("No"))
+        await waitUntil { told == 1 }
+        #expect(checker.verdict(for: first, model: appleIntelligence) == .doesNotAsk)
+        #expect(asked == [first, first].map { ReviewRequestCheck.prompt(for: $0.text) })
+    }
+}

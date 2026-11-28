@@ -120,6 +120,11 @@ final class PRStore: ObservableObject {
     private var chatMonitor: ChatLinkMonitor?
     /// Set when you turn the feature on, so the Full Disk Access window opens if access is missing.
     private var setUpChatAccessWhenNeeded = false
+    /// The pull requests the notifications name only by their page's title, as Notification Center last had them, with
+    /// what each message says: in memory only, for the check (`updateTitleLinks`).
+    private var chatMentions: [PullRequestMention] = []
+    /// Asks whether each of those messages asks you to review its pull request.
+    let reviewChecker = ReviewRequestChecker()
     /// What the open panel has shown in Answered, and when you answered each: seen once the panel closes.
     private var answeredInPanel: [PRKey: Date] = [:]
     /// What shows the list right now: popovers and windows' pages, by name.
@@ -156,6 +161,7 @@ final class PRStore: ObservableObject {
         summarizer.objectWillChange
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.objectWillChange.send() } }
             .store(in: &cancellables)
+        reviewChecker.checked = { [weak self] _, _ in self?.updateTitleLinks() }
     }
 
     var activeItems: [PRSnapshot] { items.filter { $0.group != .idle } }
@@ -234,7 +240,9 @@ final class PRStore: ObservableObject {
         }
     }
 
-    private func observeSettings() {
+    /// Follows the settings that change what the list shows, once: `start()` calls it, and tests do, without the engine
+    /// that reads Azure DevOps.
+    func observeSettings() {
         Publishers.MergeMany(
             settings.$organizations.map { _ in () }.eraseToAnyPublisher(),
             settings.$refreshSeconds.map { _ in () }.eraseToAnyPublisher(),
@@ -305,6 +313,24 @@ final class PRStore: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+
+        // Another model asks again about every message; with none, each is listed. Either way, those listed stay until
+        // a model says no.
+        settings.$chatLinkCheck.dropFirst().removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.reviewChecker.reset()
+                    self?.updateTitleLinks()
+                }
+            }
+            .store(in: &cancellables)
+
+        // Pull requests named by their titles are in the organization you watch, when you watch only one.
+        settings.$organizations.dropFirst().removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.updateTitleLinks() } }
+            .store(in: &cancellables)
     }
 
     // MARK: Pull requests sent in chats
@@ -337,6 +363,8 @@ final class PRStore: ObservableObject {
             chatMonitor = nil
             chatAccess = nil
             chatProblem = nil
+            chatMentions = []
+            reviewChecker.reset()
             settings.forgetChatLinks()
         }
         updateLinkedPullRequests()
@@ -354,13 +382,56 @@ final class PRStore: ObservableObject {
             if let problem = snapshot.problem { Log.app.error("\(problem, privacy: .public)") }
         }
         if snapshot.access == .granted {
-            if settings.addChatLinks(snapshot.links) {
+            chatMentions = snapshot.mentions
+            if updateTitleLinks(adding: snapshot.links) {
                 Log.app.info("Pull request links in chats: \(self.settings.chatLinks.links.count, privacy: .private)")
             }
         } else if setUpChatAccessWhenNeeded {
             showChatAccessSetup?()
         }
         setUpChatAccessWhenNeeded = false
+    }
+
+    /// Lists, with `links`, each pull request the notifications name only by its page's title (`chatMentions`), as if its
+    /// message had linked it, in the organization you watch, when you watch only one: unless you turned the check off,
+    /// once the model you chose for it (`AppSettings.chatLinkCheck`) didn't say that its message doesn't ask you to review
+    /// it, asking it about those it hasn't. One it says no about goes, and so does one in an organization you no longer
+    /// watch, or no longer alone; one it's still asking about stays as it is, listed if it was. Returns whether the links
+    /// changed.
+    @discardableResult
+    private func updateTitleLinks(adding links: [ChatLink] = []) -> Bool {
+        guard settings.chatLinksEnabled else { return false }
+        let organization = PullRequestMention.organization(among: settings.organizations)
+        let check = settings.chatLinkCheck
+        let now = Date()
+        var listed: [ChatLink] = []
+        var dropped: Set<String> = []
+        var unchecked: [PullRequestMention] = []
+        // Only messages as recent as those the list shows: older ones aren't asked about.
+        for mention in chatMentions where now.timeIntervalSince(mention.sentAt) <= settings.classifierOptions.keepChatLinksFor {
+            let link = organization.map(mention.link(in:))
+            dropped.formUnion(settings.chatLinks.links.filter { Self.isLink($0, to: mention) && $0.id != link?.id }.map(\.id))
+            guard let link else { continue }
+            if check == AppSettings.noChatLinkCheck {
+                listed.append(link)
+                continue
+            }
+            switch reviewChecker.verdict(for: mention, model: check) {
+            case nil: unchecked.append(mention)
+            case .doesNotAsk?: dropped.insert(link.id)
+            case .asks?, .unclear?: listed.append(link)
+            }
+        }
+        let removed = settings.removeChatLinks(dropped)
+        let added = settings.addChatLinks(links + listed)
+        if !unchecked.isEmpty { reviewChecker.check(unchecked, with: check) }
+        return removed || added
+    }
+
+    /// Whether the link is the pull request the message names by its title, in any organization: none of its links is,
+    /// since a number it links isn't taken for a title too.
+    private static func isLink(_ link: ChatLink, to mention: PullRequestMention) -> Bool {
+        link.app == mention.app && link.notificationKey == mention.notificationKey && link.link.number == mention.number
     }
 
     /// The pull requests it reads by their links: those sent in chats, and those you watch.
@@ -458,6 +529,8 @@ final class PRStore: ObservableObject {
         // Stops reading Notification Center; what it found stays until Azure DevOps is turned off.
         chatMonitor?.stop()
         chatMonitor = nil
+        chatMentions = []
+        reviewChecker.reset()
         if let engine {
             Task { await engine.stop() }
         }

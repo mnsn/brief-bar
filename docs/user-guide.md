@@ -14,7 +14,7 @@ For a quick tour and download, see the [README](../README.md).
 | Source | Shows | Reads | Needs | Network |
 |---|---|---|---|---|
 | **Microsoft Teams** | Unread 1:1 chats, and group and meeting chats, in two items | The notifications Teams sends to Notification Center, from its database on your Mac; and how far you've read each chat, from Teams' own data on your Mac | Full Disk Access | None |
-| **Azure DevOps** | Pull requests that need you, are failing, are ready to complete, or wait on someone else; your team's sprint, with each work item's details, and the pipelines you pin | Azure DevOps, with the Azure CLI's sign-in; and, only if you turn on **Pull Requests Sent in Chats**, every app's notifications in Notification Center, for links to pull requests; and, only if you turn on **Send Work to Copilot** and send a work item or a pull request, the repository you choose, Copilot's log of that session, and the Copilot app's sessions it could go to instead; and, only if you turn on **Show Links**, the work items and pull requests linked to yours and to the sprint's | The Azure CLI, signed in; notifications; Full Disk Access for pull requests sent in chats; the Copilot CLI to send work to Copilot | `dev.azure.com` and `app.vssps.visualstudio.com`, GET requests only, but, only if you turn on **Make Changes in Azure DevOps**, your replies in pull requests' threads, their statuses, your own comments, edited or deleted, pull requests' tags, on My Work, the sprint a task or bug of yours is in, the state of your sprint work whose card you move to another column, and the dependencies its Map's lines stand for, and, on the Sprint page, a work item's state, each when you click it or move it; and, only if you turn on **Summaries** and choose a Copilot model, as you open a work item's details or a page, or ask, a work item's, pull request's or session's details and what's linked to it go to GitHub Copilot, through the Copilot CLI; and, when you ask a Copilot session about a comment, its conversation, the comment and its code go there too, and, when you ask one with **Ask…**, its conversation and your question; and, when you choose a Copilot model for **Fix Grammar** and use it, the reply or comment you're writing |
+| **Azure DevOps** | Pull requests that need you, are failing, are ready to complete, or wait on someone else; your team's sprint, with each work item's details, and the pipelines you pin | Azure DevOps, with the Azure CLI's sign-in; and, only if you turn on **Pull Requests Sent in Chats**, every app's notifications in Notification Center, for links to pull requests and their titles; and, only if you turn on **Send Work to Copilot** and send a work item or a pull request, the repository you choose, Copilot's log of that session, and the Copilot app's sessions it could go to instead; and, only if you turn on **Show Links**, the work items and pull requests linked to yours and to the sprint's | The Azure CLI, signed in; notifications; Full Disk Access for pull requests sent in chats; the Copilot CLI to send work to Copilot | `dev.azure.com` and `app.vssps.visualstudio.com`, GET requests only, but, only if you turn on **Make Changes in Azure DevOps**, your replies in pull requests' threads, their statuses, your own comments, edited or deleted, pull requests' tags, on My Work, the sprint a task or bug of yours is in, the state of your sprint work whose card you move to another column, and the dependencies its Map's lines stand for, and, on the Sprint page, a work item's state, each when you click it or move it; and, only if you turn on **Summaries** and choose a Copilot model, as you open a work item's details or a page, or ask, a work item's, pull request's or session's details and what's linked to it go to GitHub Copilot, through the Copilot CLI; and, when you ask a Copilot session about a comment, its conversation, the comment and its code go there too, and, when you ask one with **Ask…**, its conversation and your question; and, when you choose a Copilot model for **Fix Grammar** and use it, the reply or comment you're writing; and, when you choose a Copilot model for **Check Titles**, each message in a notification that names a pull request by its title alone |
 | **GitHub Copilot** | Which Copilot sessions are running, need you, or have finished or stopped; local CLI sessions when the app isn't installed; and, with Show Links, what Copilot recorded of a linked session's work, in a work item's details | The Copilot app's and CLI's own files under `~/.copilot` | Local Copilot session files | None for tracking; optional Copilot summaries send the selected work's details through the CLI, and **Ask…**, with Send Work to Copilot on, a session's conversation and your question, as described in [Privacy](#privacy) |
 | **GitHub** | Pull requests that ask for your review by name, and yours that need changes, are failing, are approved or wait on someone else | github.com, with the GitHub CLI's sign-in, as each account it's signed in to: those open pull requests, with their checks, reviews, branches and whether they can merge | The GitHub CLI, signed in; no personal access token | `api.github.com`, one read-only GraphQL query for each account each refresh |
 
@@ -1154,11 +1154,23 @@ sends you a link to it, in Teams, Slack, an email or any other app, as "Dana sen
 even if you're not on it. In Teams, only chat messages count, not channel posts or reactions, and
 emails from Azure DevOps itself don't count. It reads the notifications that every app posts to
 Notification Center, keeps only the links, with who sent them, in which app and when, never the
-messages, and needs Full Disk Access, like Teams. Right-click the pull request to open the message. A
+messages but those that name a pull request by its title alone, below, and needs Full Disk Access,
+like Teams. Right-click the pull request to open the message. A
 link needs you until you open the pull request from BriefBar, vote or comment on it, it closes, or a
 week goes by. BriefBar keeps the links in memory only, so after it restarts, it finds only those whose
 notifications Notification Center still has (for Teams, about a couple of days' worth), and one you'd
 opened but not voted or commented on needs you again.
+
+A pull request's title as Azure DevOps shows it, "Pull request 123: Retry with backoff", counts as a
+link too: it may be all that a link pasted into Teams leaves in its notification. A title doesn't say
+which organization the pull request is in, so it counts only while **Organizations** has just one.
+And as a title is easily mentioned in passing, **Check Titles**, under **Pull Requests Sent in Chats**
+in **Settings › Pull Requests**, first asks a model whether the message asks you to review it, and
+leaves the pull request out only when it says no: **Apple Intelligence**, on your Mac, for free, the
+default, which lists titles without asking where it can't run; a model through GitHub Copilot, which
+gets the message, at a premium request for each, and for each again after BriefBar restarts; or
+**Off**, which lists every title without asking. Links are listed without asking. BriefBar keeps the
+messages that name a pull request by its title alone, and what the model said of each, in memory only.
 
 **Sprint** shows your team's current sprint at a glance: how much is done, how many days are left and
 where your own work stands, then each story and bug with its tasks, in **In Progress** (when they, or
@@ -1767,7 +1779,7 @@ DevOps' gear menu has **Watch a Pull Request…** too: it's the same setting.
 | | Show To Review in the Menu Bar | off by default: the menu bar counts the pull requests you review too |
 | | Follow Pipelines After You Merge | on by default: the pipelines that run after your pull requests merge, while Done keeps them |
 | | Open Pull Requests in BriefBar | off by default: a pull request clicked in the menu bar's list, a widget or a notification shows its details in BriefBar's window, at the comment or the run it's about, rather than opening in Azure DevOps |
-| | Pull Requests Sent in Chats | off by default: reads every app's notifications for links to pull requests, and keeps only the links, in memory. Needs Full Disk Access |
+| | Pull Requests Sent in Chats | off by default: reads every app's notifications for links to pull requests, and their titles, and keeps only the links, and the messages that name a pull request by its title alone, in memory. Needs Full Disk Access. **Check Titles**, as you turn it on: **Apple Intelligence** by default, **Off**, or a Copilot model, asked whether a message that names a pull request by its title alone asks you to review it |
 | | Keep Done For | 4 hours, 1 day, 3 days |
 | | Idle After No Activity For | 1 week, 2 weeks, 1 month, never |
 | | Watch a Pull Request | a pull request you're not on, by its link: listed as if you reviewed it, until it closes or you stop watching it |
@@ -1891,9 +1903,14 @@ State**. Each widget has its own **Position** (on the desktop or floating above 
   the conflicts, the paths of the files that conflict go in its prompt.
 - **Pull Requests Sent in Chats** reads the notifications that every app posts, not only Teams', and
   only if you turn it on. It keeps only the links to pull requests, with who sent them, in which app
-  and chat, and when, never the messages, and only in memory, as it does which of those pull requests
-  you've seen or taken off Needs You, and the threads you marked as read there: nothing about them goes to its
-  preferences or to disk, where other programs running as you could read it. It forgets them when you turn it off.
+  and chat, and when, never the messages but those that name a pull request by its title alone, to
+  check them, and only in memory, as it does which of those pull requests you've seen or taken off
+  Needs You, and the threads you marked as read there: nothing about them goes to its preferences or to
+  disk, where other programs running as you could read it. It forgets them when you turn it off.
+  **Check Titles** asks Apple Intelligence about those messages, on your Mac, unless you choose a
+  Copilot model for it: then each goes to GitHub Copilot, through the Copilot CLI, as one premium
+  request, in a session of its own, "BriefBar review check", which the CLI keeps, and again after
+  BriefBar restarts.
 - **Show Links** reads more only if you turn it on, with the same sign-ins: from Azure DevOps, through
   GET requests, the work items linked to your pull requests, the pull requests linked to the sprint's
   work items while it's on screen, on the Sprint page or My Work, and to your other tasks and bugs while My Work shows
@@ -1979,7 +1996,8 @@ Notification Center keeps notifications in a database under
 only permission that lets an app read it. Teams reads nothing else there but Teams' notifications.
 It also reads how far you've read each chat from Teams' own data, in Teams' container, which macOS
 protects the same way. Azure DevOps' **Pull Requests Sent in Chats**, if you turn it on, reads every
-app's, and keeps only the links to pull requests, in memory.
+app's, and keeps only the links to pull requests, and the messages that name one by its title alone,
+in memory.
 
 ### Will a Teams, Copilot or macOS update break it?
 
@@ -2098,7 +2116,7 @@ APP="/Applications/BriefBar.app/Contents/MacOS/BriefBar"   # ~/Applications afte
 "$APP" --render ~/Desktop/render  # the menu bar, its lists, widgets, window and Settings, as PNGs
 "$APP" --diagnose                 # Teams: the database's structure only, safe to share
 "$APP" --orgs                     # Azure DevOps: your organizations
-"$APP" --chats                    # Azure DevOps: the pull request links in every app's notifications
+"$APP" --chats                    # Azure DevOps: the pull request links and titles in every app's notifications
 "$APP" --teams                    # Azure DevOps: your teams, and which have a sprint going on today
 "$APP" --sprint                   # Azure DevOps: your team's current sprint
 "$APP" --pipelines                # Azure DevOps: the pipelines you pinned, with their latest runs
@@ -2118,7 +2136,8 @@ They show what Notification Center has now, and count as unread only what arrive
 last read it (while BriefBar runs, the last minute or so). So they usually show fewer unread chats
 than BriefBar, and never one that Notification Center has already dropped. Azure DevOps' part of
 `--dump`, `--json` and `--watch` leaves out pull requests sent in chats, which only the app keeps,
-in memory: `--chats` lists the links Notification Center has. Except for `--diagnose`, which is safe
+in memory: `--chats` lists the links and titles Notification Center has, without asking a model about
+titles. Except for `--diagnose`, which is safe
 to share, their output shows your own chats, names, titles and sessions, so keep it to yourself.
 `--demo --render` draws made-up data instead.
 

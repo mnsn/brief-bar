@@ -9,7 +9,8 @@ import Testing
 /// feature on. A stand-in replaces Notification Center here.
 @MainActor
 @Suite struct ChatReadingTests {
-    /// Notification Center as a stand-in, holding one link Dana sent, which notes how often it's watched.
+    /// Notification Center as a stand-in, holding one link Dana sent, and any pull requests messages name only by their
+    /// titles, which notes how often it's watched.
     @MainActor
     private final class StandIn {
         private(set) var watched = 0
@@ -18,24 +19,55 @@ import Testing
             app: "com.microsoft.teams2", sender: "Dana Whitfield", sentAt: Date(), notificationKey: "n7",
             conversation: "19:dana-and-you@unq.gbl.spaces", messageID: "1792317000000"
         )
+        let mentions: [PullRequestMention]
+
+        init(mentions: [PullRequestMention] = []) {
+            self.mentions = mentions
+        }
 
         var reading: ChatReading {
             let database = URL(fileURLWithPath: "/nonexistent/db")
             return ChatReading(database: database) { [self] onChange in
                 watched += 1
                 let link = link
+                let mentions = mentions
                 return ChatLinkMonitor(
-                    database: database, deliverOn: .main, scan: { _ in ChatLinkMonitor.Snapshot(access: .granted, links: [link]) },
+                    database: database, deliverOn: .main,
+                    scan: { _ in ChatLinkMonitor.Snapshot(access: .granted, links: [link], mentions: mentions) },
                     onChange: onChange
                 )
             }
         }
     }
 
-    private func settings(enabled: Bool) -> AppSettings {
+    /// A message that names a pull request only by its page's title, as Teams shows a link pasted with its title.
+    private let titled = PullRequestMention(
+        number: 31415926, app: "com.microsoft.teams2", sender: "Sam Rivera", sentAt: Date(), notificationKey: "n31",
+        conversation: "19:sam-and-you@unq.gbl.spaces", messageID: "1792317060000",
+        text: "Sam Rivera\ncould you look at this one when you have a minute? Pull request 31415926: Retry uploads with backoff"
+    )
+
+    private func settings(enabled: Bool, organizations: [String] = []) -> AppSettings {
         let defaults = MemoryDefaults()
         defaults.set(enabled, forKey: SettingsKey.chatLinksEnabled)
-        return AppSettings(defaults: defaults)
+        let settings = AppSettings(defaults: defaults)
+        if !organizations.isEmpty { settings.organizations = organizations }
+        return settings
+    }
+
+    /// A store that reads the stand-in, and follows the settings as it does once started, without reading Azure DevOps.
+    private func store(_ settings: AppSettings, reading standIn: StandIn) -> PRStore {
+        let store = PRStore(settings: settings, summarizer: .withoutModel, chats: standIn.reading)
+        store.reviewChecker.onDeviceUnavailable = { nil }
+        store.observeSettings()
+        return store
+    }
+
+    private func waitUntil(_ done: () -> Bool) async {
+        let deadline = ContinuousClock.now.advanced(by: waitLimit)
+        while !done(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     @Test func readsNothingUnlessTheAppGivesItNotificationCenter() async {
@@ -75,5 +107,79 @@ import Testing
         let store = PRStore(settings: settings(enabled: true), summarizer: .withoutModel, mode: .demo, chats: standIn.reading)
         store.updateChatMonitor()
         #expect(standIn.watched == 0)
+    }
+
+    /// A pull request a message names only by its title is listed, in the organization you watch, once the model you
+    /// chose says the message asks you to review it; and goes when another model you choose says it doesn't. Dana's link
+    /// stays throughout: links are never asked about.
+    @Test func aTitleIsListedWhenTheModelSaysItsMessageAsksForAReview() async {
+        let settings = settings(enabled: true, organizations: ["contoso"])
+        let store = store(settings, reading: StandIn(mentions: [titled]))
+        var asked: [String] = []
+        store.reviewChecker.askOnDevice = { prompt, _ in
+            asked.append(prompt)
+            return .success("Yes")
+        }
+        var askedCopilot: [String] = []
+        store.reviewChecker.askCopilot = { _, model in
+            askedCopilot.append(model)
+            return .success("No")
+        }
+        store.updateChatMonitor()
+        await waitUntil { settings.chatLinks.links.count == 2 }
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7), PRKey("contoso", 31415926)])
+        #expect(settings.chatLinks.links.first { $0.link.number == 31415926 }?.sender == "Sam Rivera")
+        #expect(asked == [ReviewRequestCheck.prompt(for: titled.text)])
+
+        settings.chatLinkCheck = "claude-haiku-4.5"
+        await waitUntil { settings.chatLinks.links.count == 1 }
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7)])
+        #expect(askedCopilot == ["claude-haiku-4.5"])
+        #expect(asked.count == 1)
+    }
+
+    /// One the model says its message doesn't ask you to review is left out; with the check turned off, every title is
+    /// listed, and nothing is asked.
+    @Test func aTitleTheModelSaysIsntForReviewIsLeftOutUntilTheCheckIsOff() async {
+        let settings = settings(enabled: true, organizations: ["contoso"])
+        let store = store(settings, reading: StandIn(mentions: [titled]))
+        var asked = 0
+        store.reviewChecker.askOnDevice = { _, _ in
+            asked += 1
+            return .success("No.")
+        }
+        store.updateChatMonitor()
+        await waitUntil { store.reviewChecker.verdict(for: titled, model: StorySummaries.appleIntelligenceModel) != nil }
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7)])
+
+        settings.chatLinkCheck = AppSettings.noChatLinkCheck
+        await waitUntil { settings.chatLinks.links.count == 2 }
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7), PRKey("contoso", 31415926)])
+        #expect(asked == 1)
+    }
+
+    /// A title is in the organization you watch, when you watch only one: with two, it's neither listed nor asked about.
+    /// Once listed, it moves with the organization you watch, without being asked about again.
+    @Test func aTitleIsInTheOneOrganizationYouWatch() async {
+        let settings = settings(enabled: true, organizations: ["contoso", "fabrikam"])
+        let store = store(settings, reading: StandIn(mentions: [titled]))
+        var asked = 0
+        store.reviewChecker.askOnDevice = { _, _ in
+            asked += 1
+            return .success("Yes")
+        }
+        store.updateChatMonitor()
+        await waitUntil { !settings.chatLinks.links.isEmpty }
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7)])
+        #expect(asked == 0)
+
+        settings.organizations = ["fabrikam"]
+        await waitUntil { settings.chatLinks.links.count == 2 }
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7), PRKey("fabrikam", 31415926)])
+
+        settings.organizations = ["contoso"]
+        await waitUntil { settings.chatLinks.keys.contains(PRKey("contoso", 31415926)) }
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7), PRKey("contoso", 31415926)])
+        #expect(asked == 1)
     }
 }

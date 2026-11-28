@@ -40,6 +40,30 @@ import Testing
         #expect(PullRequestLink.find(in: text).map(\.number) == [7, 9])
         #expect(PullRequestLink.find(in: text).first?.url.absoluteString == Chats.link)
     }
+
+    /// What Teams shows of a link pasted with its page's title.
+    @Test(arguments: [
+        ("Pull request 31415926: Retry uploads with backoff - Repos", [31415926]),
+        ("could you look at this one? pull Request 42: Retry with backoff", [42]),
+        ("PULL REQUEST 7: Fix it, and Pull request 9: Test it, then Pull request 7: Fix it", [7, 9]),
+        ("Pull\u{A0}request\n7: copied from the page", [7]),
+    ] as [(String, [Int])])
+    func findsPagesTitles(_ text: String, _ numbers: [Int]) {
+        #expect(PullRequestLink.titles(in: text) == numbers)
+    }
+
+    @Test(arguments: [
+        "Pull request 7 was merged",
+        "Pull request #7: Fix it",
+        "Pull requests 7: Fix it",
+        "pullrequest 7: Fix it",
+        "Pull request 0: Fix it",
+        "Pull request 1234567890: Fix it",
+        "Pull request: Fix it",
+    ])
+    func ignoresWhatIsntAPagesTitle(_ text: String) {
+        #expect(PullRequestLink.titles(in: text).isEmpty)
+    }
 }
 
 @Suite struct ChatLinkScannerTests {
@@ -104,6 +128,44 @@ import Testing
             .first?.sentAt == t(0))
     }
 
+    /// A link pasted into Teams with its page's title leaves only the title in the notification.
+    @Test func titlesNameAPullRequestByItsNumber() throws {
+        let body = "Sam Rivera: could you look at this one when you have a minute? Pull request 31415926: Retry uploads with backoff"
+        let data = NotificationRecord.teamsMessage(Chats.launchCrew, title: "Launch crew", body: body, at: t(-60))
+        let found = ChatLinkScanner.read(try #require(NotificationRecord.raw(data, app: Chats.teams, delivered: t(-60))))
+        #expect(found.links.isEmpty)
+        #expect(found.mentions.count == 1)
+        let mention = try #require(found.mentions.first)
+        #expect(mention.number == 31415926)
+        #expect(mention.sender == "Sam Rivera")
+        #expect(mention.sentAt == t(-60))
+        #expect(mention.text.contains(body))
+        // In the organization you watch, it's the link the message would have had, and opens the message the same way.
+        let link = mention.link(in: "contoso")
+        #expect(link.key == PRKey("contoso", 31415926))
+        #expect(link.messageURL == TeamsLink.message(conversation: Chats.launchCrew, messageID: teamsMessageID(t(-60))))
+    }
+
+    @Test func aNumberTheMessageLinksIsntATitleToo() throws {
+        let data = NotificationRecord.data(app: Chats.slack, title: "Dana Whitfield",
+                                           body: "Pull request 7: Fix it \(Chats.link), and Pull request 9: Test it", date: t(0))
+        let found = ChatLinkScanner.read(try #require(NotificationRecord.raw(data, app: Chats.slack, delivered: t(0))))
+        #expect(found.links.map(\.key) == [PRKey("contoso", 7)])
+        #expect(found.mentions.map(\.number) == [9])
+        #expect(found.mentions.first?.sender == "Dana Whitfield")
+    }
+
+    @Test func titlesCountOnlyWhereLinksWould() throws {
+        let reaction = NotificationRecord.teamsMessage(Chats.dana, title: "Dana Whitfield", body: "Liked Pull request 7: Fix it",
+                                                       at: t(0), reply: false)
+        let email = NotificationRecord.data(app: Chats.outlook, title: "Azure DevOps", subtitle: "Pull request 7: Fix it was approved",
+                                            body: "Thanks", date: t(0))
+        let own = NotificationRecord.data(app: "com.asaf.BriefBar", title: "Sam Rivera replied", body: "Pull request 7: Fix it", date: t(0))
+        for (data, app) in [(reaction, Chats.teams), (email, Chats.outlook), (own, "com.asaf.BriefBar")] {
+            #expect(ChatLinkScanner.read(try #require(NotificationRecord.raw(data, app: app, delivered: t(0)))) == ChatLinkScanner.Found())
+        }
+    }
+
     @Test func teamsLinks() {
         #expect(TeamsLink.message(conversation: Chats.dana, messageID: "1792317600000")?.absoluteString
             == "msteams:/l/message/19%3A11111111-aaaa-4aaa-8aaa-111111111111_99999999-ffff-4fff-8fff-999999999999%40unq.gbl.spaces/1792317600000?context=%7B%22contextType%22%3A%22chat%22%7D")
@@ -140,6 +202,20 @@ import Testing
             #expect(snapshot.access == .granted)
             #expect(snapshot.links.count == 2)
             #expect(snapshot.problem == nil)
+        }
+    }
+
+    @Test func findsThePullRequestsNamedByTheirTitlesToo() throws {
+        try withTemporaryDirectory { directory in
+            let url = directory.appendingPathComponent("db2/db")
+            let db = try TestNotificationDatabase(at: url)
+            defer { db.close() }
+            try db.add(NotificationRecord.data(app: Chats.slack, title: "Dana Whitfield", body: "PTAL Pull request 9: Retry", date: t(-30)),
+                       app: Chats.slack, delivered: t(-30))
+            let snapshot = ChatLinkMonitor.scanOnce(database: url)
+            #expect(snapshot.links.isEmpty)
+            #expect(snapshot.mentions.map(\.number) == [9])
+            #expect(snapshot.mentions.first?.sender == "Dana Whitfield")
         }
     }
 
@@ -389,6 +465,32 @@ private func waitFor(_ what: String, timeout: Duration = waitLimit, until condit
     @Test func usesTheWatchedOrganizationsSpelling() {
         let canonical = ChatLinkState.canonical([link(7, organization: "CONTOSO"), link(8, organization: "fabrikam")], organizations: ["Contoso"])
         #expect(canonical.map(\.link.organization) == ["Contoso", "fabrikam"])
+    }
+}
+
+@Suite struct PullRequestMentionTests {
+    @Test func aTitleIsInTheOrganizationYouWatchWhenItsTheOnlyOne() {
+        #expect(PullRequestMention.organization(among: []) == nil)
+        #expect(PullRequestMention.organization(among: ["contoso"]) == "contoso")
+        #expect(PullRequestMention.organization(among: ["Contoso", "contoso"]) == "Contoso")
+        #expect(PullRequestMention.organization(among: ["contoso", "fabrikam"]) == nil)
+    }
+}
+
+@Suite struct ReviewRequestCheckTests {
+    @Test(arguments: [
+        ("yes", .asks), ("**Yes.**", .asks), ("YES, it asks you to review it.", .asks),
+        ("No", .doesNotAsk), ("no.", .doesNotAsk), ("No: it says it was merged", .doesNotAsk),
+        ("", .unclear), ("Maybe", .unclear), ("I think yes", .unclear), ("Yesterday", .unclear), ("Nope", .unclear),
+    ] as [(String, ReviewRequestCheck.Verdict)])
+    func readsTheAnswersFirstWord(_ answer: String, _ verdict: ReviewRequestCheck.Verdict) {
+        #expect(ReviewRequestCheck.verdict(from: answer) == verdict)
+    }
+
+    @Test func onlyANoLeavesThePullRequestOut() {
+        #expect(ReviewRequestCheck.Verdict.asks.keeps)
+        #expect(ReviewRequestCheck.Verdict.unclear.keeps)
+        #expect(!ReviewRequestCheck.Verdict.doesNotAsk.keeps)
     }
 }
 
