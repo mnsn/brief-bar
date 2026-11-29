@@ -1273,6 +1273,24 @@ package final class AzureDevOpsSource: BriefBarSource {
         if copilot != nil, let composer = sessionComposer() {
             renderings.append((name: "copilot-composer-session", view: environment(composer.environment(\.isRendering, true))))
         }
+        // Pull Requests Sent in Chats, in settings of its own rather than the demo's, which reads no notifications and can't
+        // turn it on: what it says as you turn it on, with the model that checks titles; and on, with that model under it.
+        let chatLinksOn = AppSettings(defaults: MemoryDefaults())
+        chatLinksOn.chatLinksEnabled = true
+        let chatLinkSettings: [(name: String, settings: AppSettings, consent: String?)] = [
+            ("chat-links-settings-consent", AppSettings(defaults: MemoryDefaults()), ChatLinksSetting.title),
+            ("chat-links-settings", chatLinksOn, nil),
+        ]
+        for chatLinks in chatLinkSettings {
+            let setting = Form { ChatLinksSetting() }
+                .settingsForm()
+                .environment(\.consentShown, chatLinks.consent)
+                .environment(\.prStore, nil)
+                .environmentObject(chatLinks.settings)
+                .frame(width: 600)
+                .background(Color(nsColor: .windowBackgroundColor))
+            renderings.append((name: chatLinks.name, view: environment(setting)))
+        }
         let links = services.links
         if let linked = store?.items.first(where: { !links.connections(of: $0.key.linkRef).isEmpty }) {
             let picker = LinkPickerView(subject: linked.key.linkRef, links: links) {}
