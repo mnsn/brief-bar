@@ -1567,6 +1567,30 @@ import Testing
         }
     }
 
+    /// Show Them asks for Sam's pull request that you approved, which names your work still to do, in the Reviews lane: that
+    /// folds while nothing in it needs you, work or not, so it opens for the card, as if you opened it, for the card to be
+    /// drawn there and take the keyboard.
+    @Test func aCardShowThemAsksForInTheFoldedReviewsLaneOpensItAndTakesTheKeyboard() async throws {
+        let order = Self.withAReview(youApproved: true)
+        #expect(order.stage(of: Self.review)?.stage == .approved)
+        let task = ItemRef.workItem(organization: "contoso", id: 5181)
+        let work = [SprintWork(
+            ref: task, story: nil, progress: .inProgress,
+            pullRequests: [LinkedPullRequest(ref: Self.review, state: .open(author: "Sam"))], copilotWorks: false
+        )]
+        let details = Details()
+        try await Self.showing(order, details: details, sprint: Sprint(work: work, stories: [])) { window, _, drawn in
+            #expect(!drawn.isDrawn(Self.review), "The quiet Reviews lane showed Sam's pull request")
+            order.revealedCard = Self.review
+            try await until("the Reviews lane to open for Sam's pull request") { drawn.isDrawn(Self.review) }
+            try await Self.pressUntil("Return to show its details") {
+                Self.press(.return, in: window)
+                return details.shown == Self.review
+            }
+            #expect(order.revealedCard == nil)
+        }
+    }
+
     /// Show Them asks for a card in a column you hid, a merged pull request's that names your work still to do: the column
     /// shows for the moment, so that the card is drawn there and takes the keyboard. What you hid stays hidden.
     @Test func aCardShowThemAsksForInAColumnYouHidShowsForTheMomentAndTakesTheKeyboard() async throws {

@@ -1592,8 +1592,9 @@ package struct OrderBoardView: View {
     /// Takes the card My Work's Show Them asks for, the first of your work outside the sprint, its own or a pull request's
     /// that names it, and shows it: its column opens for the moment where it would be folded, and its title flashes; the
     /// page scrolls to its lane, as to a mission's, which doesn't fold while it holds that work, still to do
-    /// (`BoardLane.hasWorkToDo`); and the keyboard's focus goes to it, owed until it's drawn, for VoiceOver to read it too.
-    /// Its lane shows once its column does, where you hid that.
+    /// (`BoardLane.hasWorkToDo`), and one folded all the same, as the Reviews lane is while nothing in it needs you, though
+    /// a teammate's pull request there names your work, opens for it, as if you opened it; and the keyboard's focus goes to
+    /// it, owed until it's drawn, for VoiceOver to read it too. Its lane shows once its column does, where you hid that.
     private func takeCardReveal(_ ref: ItemRef?, with proxy: ScrollViewProxy) {
         guard let ref else { return }
         DispatchQueue.main.async {
@@ -1601,6 +1602,7 @@ package struct OrderBoardView: View {
         }
         let isIn = { (lane: BoardLane) in lane.tasks.contains { $0.ref == ref } || lane.columns.values.contains { $0.contains { $0.ref == ref } } }
         guard let lane = board.lanes.first(where: isIn) else { return }
+        if foldsOnceDone(lane), isDone(lane) { unfolded.insert(lane.kind) }
         let spot = CardSpot(lane: lane.kind, ref: ref)
         if let column = column(of: spot) {
             openForTheMoment(column)

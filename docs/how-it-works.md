@@ -1928,11 +1928,12 @@ stays in that mission's lane, its card saying whose it is. While none of its car
 they merged, it folds to a line that counts them, those in progress by author, then the rest by stage, in the columns'
 order, "2 waiting for Sam · 1 approved" (`BoardText.reviewsFolded`), with no check mark, as nothing there is finished.
 It opens by itself once one needs you, as when someone sends it to you or its author pushes after your vote, and, as any
-lane, doesn't fold while My Work's search shows only what matches. Opened by you, it stays open until you fold it or the
-board goes, needing you or not. The Pull Requests page's Map, which has a band for each mission, has one for it too,
-first (`ReviewsBand`): its cards' nodes in the order of the Board's columns, with no lines, as no order of yours holds
-them, and no fold; the line under the Map doesn't count them among those it doesn't draw
-(`OrderMap.undrawn(_:in:reviews:)`). My Work's Map has its band as it has every lane's (below).
+lane, doesn't fold while My Work's search shows only what matches. Opened by you, or by Show Them for a card there that
+names your work, it stays open until you fold it or the board goes, needing you or not. The Pull Requests page's Map,
+which has a band for each mission, has one for it too, first (`ReviewsBand`): its cards' nodes in the order of the
+Board's columns, with no lines, as no order of yours holds them, and no fold; the line under the Map doesn't count them
+among those it doesn't draw (`OrderMap.undrawn(_:in:reviews:)`). My Work's Map has its band as it has every lane's
+(below).
 
 A pull request in two missions has a card in each lane, and counts once. On the Board (`OrderBoardView`), a card drags
 with SwiftUI's `draggable`, carrying its reference and a token made for that drag alone (`BoardDrag`), so a column takes
