@@ -15,7 +15,7 @@ let framesRoot = URL(fileURLWithPath: arguments.count > 3 ? arguments[3] : "buil
 let fps = 25
 // In points from the top left, like the pictures. The desktop, 1020 × 728 points as the renderer draws it, fills the
 // card. A window opens on it below the menu bar, where window pictures (1960 × 1360) fill it; the pages' own, a little
-// wider, lose their bottom edge.
+// wider, lose their bottom edge, and those drawn taller for the README, such as My Work's Map, all that's below it.
 let captionHeight: CGFloat = 56
 let card = CGRect(x: 12, y: captionHeight, width: 936, height: 668)
 let width = 960, height = Int(card.maxY) + 12

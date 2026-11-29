@@ -28,7 +28,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-tour-dark.gif">
-    <img src="docs/images/readme-tour-light.gif" width="900" alt="BriefBar's items in the menu bar, each with its counts. Copilot's list opens from its item, with the sessions waiting for you and those running, then Azure DevOps' list of the pull requests that need you; then their page in the window, and My Work, from the sidebar: Up Next, and the Board, with your tasks and pull requests in their stages' columns; then its Map, a graph of what waits for what, down to the steps left">
+    <img src="docs/images/readme-tour-light.gif" width="900" alt="BriefBar's items in the menu bar, each with its counts. Copilot's list opens from its item, with the sessions waiting for you and those running, then Azure DevOps' list of the pull requests that need you; then their page in the window, and My Work, from the sidebar: Up Next, and the Board, with your tasks and pull requests in their stages' columns; then its Map: teammates' pull requests in a band of their own, then a graph of what waits for what, down to the steps left">
   </picture>
 </p>
 
@@ -93,7 +93,7 @@ stage to change it, or **Finished My Review**, as you point at its row, to pass 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/azureDevOps-pull-requests-board-window-dark.jpg">
-    <img src="docs/images/azureDevOps-pull-requests-board-window-light.jpg" width="900" alt="The Pull Requests page: a brief, Up Next with the pull request to fix next, your next review and the next to follow up on, then the Board, with a column for each stage, what's next in it marked Next, and a lane for each mission, naming your next steps in it">
+    <img src="docs/images/azureDevOps-pull-requests-board-window-light.jpg" width="900" alt="The Pull Requests page: a brief, Up Next with the pull request to fix next, your next review and the next to follow up on, then the Board, with a column for each stage and what's next in it marked Next; first a Reviews lane of teammates' pull requests, each with its author's initials and name: one gray as it waits for Sam's changes, two that ask for your review and one you approved, faded; then a lane for each mission, naming your next steps in it">
   </picture>
 </p>
 
@@ -128,7 +128,7 @@ same work as a graph of what holds what.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/azureDevOps-my-work-map-window-dark.jpg">
-    <img src="docs/images/azureDevOps-my-work-map-window-light.jpg" width="900" alt="My Work's Map, under Up Next: a graph for each mission of its pull requests, tasks and steps, in waves, Now, Then and Later, each line going from what comes first to what waits for it, down to the steps left, such as load testing the retries and enabling them in production; with Parents set to Features, the feature that work is part of comes after it, joined by a lighter line, and related pull requests sit together in a dashed box">
+    <img src="docs/images/azureDevOps-my-work-map-window-light.jpg" width="900" alt="My Work's Map, under Up Next: first a Reviews band of teammates' pull requests, one gray as it waits for its author's changes and one you approved, faded; then a graph for each mission of its pull requests, tasks and steps, in waves, Now, Then and Later, each line going from what comes first to what waits for it, down to the steps left, such as load testing the retries and enabling them in production; with Parents set to Features, the feature that work is part of comes after it, joined by a lighter line, and related pull requests sit together in a dashed box">
   </picture>
 </p>
 

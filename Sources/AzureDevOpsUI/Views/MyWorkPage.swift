@@ -344,7 +344,8 @@ extension MyWorkPage {
     /// All as wide as the page beside a card's details, By Mission in a narrow window, with text at 150%, with !4102
     /// hidden, with others' work, By Mission and All, and with Done off. And, at about a window's size, for the README and
     /// its tour: the Board with + Sprint Tasks and Lanes: None, your tasks in To start and In progress beside your pull
-    /// requests, and the Map By Mission with Parents: Features, wide enough for the first mission's graph and its feature.
+    /// requests, and the Map By Mission with Parents: Features, wide enough for the first mission's graph and its feature,
+    /// and tall enough for them below the Reviews band.
     static func renderings(
         services: AppServices, linkedPullRequest: @escaping (PRKey) -> PullRequest?,
         linkedWorkItem: @escaping (WorkItemKey) -> WorkItem?, environment: (AnyView) -> AnyView
@@ -379,7 +380,7 @@ extension MyWorkPage {
             ("my-work-map-others", .byMission, CGSize(width: 2_000, height: 2_900), nil, nil, true, true, nil),
             ("my-work-map-all-others", .all, CGSize(width: 2_200, height: 1_500), nil, nil, true, true, nil),
             ("my-work-map-done-off", .byMission, CGSize(width: 2_000, height: 1_900), nil, nil, false, false, nil),
-            ("my-work-map-window", .byMission, CGSize(width: 1_260, height: 875), nil, nil, false, true, features),
+            ("my-work-map-window", .byMission, CGSize(width: 1_260, height: 1_110), nil, nil, false, true, features),
         ]
         let showLinksOff = SprintTasksNeedShowLinks(links: Links(defaults: MemoryDefaults(), isDemo: false))
             .padding(16)
