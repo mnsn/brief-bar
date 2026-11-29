@@ -2282,15 +2282,16 @@ each work item's own card, as the Board has them (`BoardItem`), and for each ste
 yet (`MapStep`, `WorkMapItem`), by ID (`MapNodeID`). **By Mission | All** (`MapGroupingPicker`, `order.map.grouping`)
 puts them together. By Mission, a band for each of the Board's lanes, with its header, the Reviews lane's, first, a
 mission's with its next steps, a story's, or Not in a mission's (`WorkMap.Band`), its cards and the steps added there,
-and, dimmed and outlined dashed,
-naming their band, what those are joined to by a line in other bands, one step away, at most 12, so that each band reads
-on its own; a step goes in the band it was added in, by its lane's key (`LaneOrderKey`), Not in a mission's even while
-the Board has no such lane, else in the band of most of the nearest cards it's joined to, the Board's first of those as
-near, else in Not in a mission (`WorkMap.Edges.nearest`). All, on one canvas (`WorkMapCanvas`, laid out by a `Layout` of
-its own, in one sideways scroll): a graph for each set of cards and steps that lines join, whatever their lanes, the set
-with the Board's first card first, under the names of the lanes they're in (`WorkMap.Group`), their columns lined up
-(`WorkMap.columns`); then those no line joins, under Not connected, in a grid of as many across as fit the page, at least
-one, what's still to do first. A drag from any node onto another draws a line, across graphs too.
+and, dimmed and outlined dashed, naming their band, what those are joined to by a line in other bands, one step away, at
+most 12, so that each band reads on its own; a step goes in the band it was added in, by its lane's key
+(`LaneOrderKey`), Not in a mission's even while the Board has no such lane, else in the band of most of the nearest
+cards it's joined to, the Board's first of those as near, but the Reviews band only where no other is as near, so that
+one joined to yours goes with yours, else in Not in a mission (`WorkMap.Edges.nearest`). All, on one canvas
+(`WorkMapCanvas`, laid out by a `Layout` of its own, in one sideways scroll): a graph for each set of cards and steps
+that lines join, whatever their lanes, the set with the Board's first card first, under the names of the lanes they're
+in (`WorkMap.Group`), their columns lined up (`WorkMap.columns`); then those no line joins, under Not connected, in a
+grid of as many across as fit the page, at least one, what's still to do first. A drag from any node onto another draws
+a line, across graphs too.
 
 The lines come from the missions' orders, every mission's, and from what you and sessions said on the Map
 (`WorkMap.Edges`): yours, `order.map.edits`, which only the app writes, and sessions', `order.map.told`, which only
@@ -2513,8 +2514,8 @@ in its organization have you, as with Show: Pull Requests, which reads no sprint
 chain ends at one the page doesn't know, and below one above the level chosen, which has no line, even where it's a
 card; and a card is never part of itself, as a pull request's that names a task and its story, nor of another that
 stands for the parent too, as two that each name both, which would wait for each other. Each goes in the band it's
-joined to most nearly, parts and parents counting as lines do (`Edges.nearest`). A lighter line
-(`WorkMapLine.Style.parent`), never dotted, goes from each node to the nearest it's part of, up its own work items'
+joined to most nearly, as a step added nowhere does, parts and parents counting as lines do (`Edges.nearest`). A lighter
+line (`WorkMapLine.Style.parent`), never dotted, goes from each node to the nearest it's part of, up its own work items'
 parents, through those that don't show, so that a hidden card that names other work items too doesn't take it up theirs
 (`WorkMap.Chains`, `Edges.parents(of:among:)`), as a parent waits for its children to close, so that it goes a wave
 after all that's part of it; but not where a line joins the two already, either way, which says more, nor where the node

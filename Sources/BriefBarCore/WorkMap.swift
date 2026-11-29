@@ -1267,7 +1267,7 @@ public struct WorkMap: Equatable, Sendable {
         }
 
         // Each step, and each work item the Board doesn't have, goes in the band it was added in; else that of the nearest
-        // cards it's joined to; else Not in a mission.
+        // cards it's joined to, the Reviews band's only where none of yours is as near; else Not in a mission.
         var bandOf = lanesOf.compactMapValues(\.first)
         let keys = Dictionary(board.lanes.map { (LaneOrderKey($0.kind, missions: missions), $0.kind) }, uniquingKeysWith: { first, _ in first })
         let homes: [(MapNodeID, LaneOrderKey?)] = state.steps.map { (MapNodeID.step($0.id), $0.home) }
@@ -1766,7 +1766,8 @@ public struct WorkMap: Equatable, Sendable {
         }
 
         /// The band of the nearest cards and steps joined to one, either way, by lines or as parts and parents, that have one: of
-        /// those as near, the band most of them are in, the first of those in `order`.
+        /// those as near, the band most of them are in, the first of those in `order`; but the Reviews band, of teammates' pull
+        /// requests, only where no other is as near, so that what's joined to yours goes with yours.
         func nearest(_ node: MapNodeID, in bands: [MapNodeID: BoardLane.Kind], order: [BoardLane.Kind]) -> BoardLane.Kind? {
             var visited: Set<MapNodeID> = [node]
             var frontier = [node]
@@ -1780,8 +1781,10 @@ public struct WorkMap: Equatable, Sendable {
                         next.append(neighbour)
                     }
                 }
-                if let most = counts.values.max() {
-                    return order.first { counts[$0] == most } ?? counts.first { $0.value == most }?.key
+                let yours = counts.filter { $0.key != .reviews }
+                let counted = yours.isEmpty ? counts : yours
+                if let most = counted.values.max() {
+                    return order.first { counted[$0] == most } ?? counted.first { $0.value == most }?.key
                 }
                 frontier = next
             }
