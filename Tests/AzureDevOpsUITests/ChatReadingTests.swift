@@ -182,4 +182,34 @@ import Testing
         #expect(settings.chatLinks.keys == [PRKey("contoso", 7), PRKey("contoso", 31415926)])
         #expect(asked == 1)
     }
+
+    /// Once you watch more than one organization, a title is in none of them: one listed goes, even once its notification
+    /// has, and a message waiting its turn isn't asked about, while the one being asked about is answered all the same.
+    @Test func aTitleIsInNoOrganizationOnceYouWatchMoreThanOne() async {
+        let settings = settings(enabled: true, organizations: ["contoso"])
+        let gone = PullRequestMention(
+            number: 2718281, app: "com.microsoft.teams2", sender: "Sam Rivera", sentAt: Date(), notificationKey: "n27",
+            text: ""
+        )
+        settings.addChatLinks([gone.link(in: "contoso")])
+        let another = PullRequestMention(
+            number: 16180339, app: "com.microsoft.teams2", sender: "Sam Rivera", sentAt: Date(), notificationKey: "n16",
+            text: "Sam Rivera\nand this one, please: Pull request 16180339: Fix the flaky test"
+        )
+        let store = store(settings, reading: StandIn(mentions: [titled, another]))
+        var answers: [CheckedContinuation<Result<String, OnDeviceModel.Failure>, Never>] = []
+        store.reviewChecker.askOnDevice = { _, _ in await withCheckedContinuation { answers.append($0) } }
+        store.updateChatMonitor()
+        await waitUntil { answers.count == 1 && settings.chatLinks.links.count == 2 }
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7), PRKey("contoso", 2718281)])
+
+        settings.organizations = ["contoso", "fabrikam"]
+        await waitUntil { settings.chatLinks.links.count == 1 }
+        answers[0].resume(returning: .success("Yes"))
+        await waitUntil { store.reviewChecker.verdict(for: titled, model: StorySummaries.appleIntelligenceModel) != nil }
+        // Time for the next to be asked about, if it would.
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(answers.count == 1)
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7)])
+    }
 }

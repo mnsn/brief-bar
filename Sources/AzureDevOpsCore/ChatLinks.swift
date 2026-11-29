@@ -17,6 +17,10 @@ public struct PullRequestLink: Sendable, Equatable, Hashable, Codable {
 
     public var key: PRKey { PRKey(organization, number) }
 
+    /// Whether a message named it only by its page's title (`PullRequestMention.link(in:)`): a link always has its project
+    /// and repository.
+    public var isByTitle: Bool { project.isEmpty && repository.isEmpty }
+
     public var url: URL {
         ADOEndpoint.pullRequestPage(organization: organization, project: project, repository: repository, id: number)
     }

@@ -582,7 +582,8 @@ final class AppSettings: ObservableObject {
     }
 
     /// Forgets the links with these IDs: pull requests named only by their page's title, whose message a model found
-    /// doesn't ask you to review them. Returns whether there were any.
+    /// doesn't ask you to review them, or that aren't in the one organization you watch any more. Returns whether there
+    /// were any.
     @discardableResult
     func removeChatLinks(_ ids: Set<String>) -> Bool {
         let kept = chatLinks.links.filter { !ids.contains($0.id) }

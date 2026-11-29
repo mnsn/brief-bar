@@ -4,9 +4,9 @@ import Foundation
 import Testing
 @testable import AzureDevOpsUI
 
-/// Whether a message that names a pull request only by its page's title asks you to review it, as the model you chose
-/// answers: one message at a time, each once, and unclear whenever it can't say, so the pull request is listed. Stand-ins
-/// answer for the models, about made-up messages.
+/// Whether a message that names pull requests only by their pages' titles asks you to review one, as the model you chose
+/// answers: one message at a time, each once however many it names, and unclear whenever it can't say, so its pull
+/// requests are listed. Stand-ins answer for the models, about made-up messages.
 @MainActor
 @Suite struct ReviewRequestCheckerTests {
     private let appleIntelligence = StorySummaries.appleIntelligenceModel
@@ -62,6 +62,64 @@ import Testing
         checker.check([merged, review], with: appleIntelligence)
         #expect(asked.count == 2)
         #expect(checker.verdict(for: review, model: "claude-haiku-4.5") == nil)
+    }
+
+    /// A message that names two pull requests is asked about once, and its answer is for both; one an app puts in its
+    /// notification's place, saying something else, is asked about again.
+    @Test func asksOnceForEachMessageWhateverItNames() async {
+        let checker = ReviewRequestChecker()
+        checker.onDeviceUnavailable = { nil }
+        let both = "Sam Rivera: could you review these? Pull request 7: Retry uploads, Pull request 8: Fix the flaky test"
+        let first = mention(7, both)
+        var second = first
+        second.number = 8
+        var asked: [String] = []
+        checker.askOnDevice = { prompt, _ in
+            asked.append(prompt)
+            return .success(prompt == ReviewRequestCheck.prompt(for: both) ? "Yes" : "No")
+        }
+        var told = 0
+        checker.checked = { _, _ in told += 1 }
+
+        checker.check([first, second], with: appleIntelligence)
+        await waitUntil { told == 1 }
+        #expect(checker.verdict(for: first, model: appleIntelligence) == .asks)
+        #expect(checker.verdict(for: second, model: appleIntelligence) == .asks)
+
+        var replaced = first
+        replaced.text = "Sam Rivera: Pull request 7: Retry uploads with backoff is merged, thanks"
+        checker.check([replaced], with: appleIntelligence)
+        await waitUntil { told == 2 }
+        #expect(checker.verdict(for: replaced, model: appleIntelligence) == .doesNotAsk)
+        #expect(asked == [both, replaced.text].map(ReviewRequestCheck.prompt(for:)))
+    }
+
+    /// A message waiting its turn that isn't among those to check any more, as its notification went, isn't asked about;
+    /// the one being asked about is answered all the same.
+    @Test func aMessageNoLongerGivenIsntAskedAbout() async {
+        let checker = ReviewRequestChecker()
+        checker.onDeviceUnavailable = { nil }
+        let first = mention(9, "Sam Rivera: could you review Pull request 9: Retry uploads with backoff")
+        let second = mention(10, "Sam Rivera: Pull request 10: Fix the flaky test")
+        let third = mention(11, "Sam Rivera: Pull request 11: Speed up the build")
+        var asked: [String] = []
+        var answers: [CheckedContinuation<Result<String, OnDeviceModel.Failure>, Never>] = []
+        checker.askOnDevice = { prompt, _ in
+            asked.append(prompt)
+            return await withCheckedContinuation { answers.append($0) }
+        }
+        var told: [Int] = []
+        checker.checked = { mention, _ in told.append(mention.number) }
+
+        checker.check([first, second, third], with: appleIntelligence)
+        await waitUntil { answers.count == 1 }
+        checker.check([first, third], with: appleIntelligence)
+        answers[0].resume(returning: .success("Yes"))
+        await waitUntil { answers.count == 2 }
+        answers[1].resume(returning: .success("No"))
+        await waitUntil { told.count == 2 }
+        #expect(told == [9, 11])
+        #expect(asked == [first, third].map { ReviewRequestCheck.prompt(for: $0.text) })
     }
 
     /// Whatever keeps a model from answering, and an answer that's neither yes nor no, leave it unclear, so the pull

@@ -4,12 +4,12 @@ import BriefBarUI
 import CopilotTasks
 import Foundation
 
-/// Asks the model you chose (`AppSettings.chatLinkCheck`) whether each message that names a pull request only by its
-/// page's title asks you to review it (`ReviewRequestCheck`), one message at a time: Apple Intelligence, on this Mac, or a
-/// model through Copilot, which gets that one message's text from the Copilot CLI, with no tools at all, one premium request
-/// each. When Apple Intelligence can't run, the message isn't checked, and the pull request is listed: it never goes to
-/// Copilot instead. Each answer is kept in memory only, so a message is asked about once, whatever the answer, until the
-/// model changes, chat links go off or BriefBar quits.
+/// Asks the model you chose (`AppSettings.chatLinkCheck`) whether each message that names pull requests only by their
+/// pages' titles asks you to review one (`ReviewRequestCheck`), one message at a time, however many it names: Apple
+/// Intelligence, on this Mac, or a model through Copilot, which gets that one message's text from the Copilot CLI, with no
+/// tools at all, one premium request each. When Apple Intelligence can't run, the message isn't checked, and its pull
+/// requests are listed: it never goes to Copilot instead. Each answer is kept in memory only, so a message is asked about
+/// once, whatever the answer, until the model changes, chat links go off or BriefBar quits.
 @MainActor
 final class ReviewRequestChecker {
     typealias Verdict = ReviewRequestCheck.Verdict
@@ -26,36 +26,46 @@ final class ReviewRequestChecker {
     }
     /// Asks a model through the Copilot CLI; tests stand in for it.
     var askCopilot: ((_ prompt: String, _ model: String) async -> Result<String, CopilotSummarizer.Failure>)?
-    /// Told each answer as it comes, with the message it's about.
+    /// Told each answer as it comes, with the message it's about, by one of the pull requests it names.
     var checked: (@MainActor (PullRequestMention, Verdict) -> Void)?
 
-    /// A message, and the model asked about it.
+    /// A message, by its notification, when it came and what it says, as an app can put another message in its
+    /// notification's place; and the model asked about it. One answer, for every pull request the message names.
     private struct Asked: Hashable {
-        var mention: String
+        var app: String
+        var notificationKey: String
         var sentAt: Date
+        var text: String
         var model: String
 
         init(_ mention: PullRequestMention, _ model: String) {
-            self.mention = mention.id
+            app = mention.app
+            notificationKey = mention.notificationKey
             sentAt = mention.sentAt
+            text = mention.text
             self.model = model
         }
     }
 
     private var verdicts: [Asked: Verdict] = [:]
-    /// The messages still to ask about, in the order they came.
+    /// The messages still to ask about, in the order they came, each by one of the pull requests it names.
     private var waiting: [(mention: PullRequestMention, model: String)] = []
     /// The one being asked about, while it is.
     private var asking: (key: Asked, task: Task<Void, Never>)?
 
-    /// What `model` answered about the message, or nil until it has.
+    /// What `model` answered about the message that names the pull request, or nil until it has: the same for each one
+    /// the message names.
     func verdict(for mention: PullRequestMention, model: String) -> Verdict? {
         verdicts[Asked(mention, model)]
     }
 
-    /// Asks `model` about each message it hasn't answered about yet, after those already waiting, and says each answer
-    /// (`checked`).
+    /// Asks `model` about each of these messages it hasn't answered about yet, once however many pull requests it names,
+    /// after those already waiting, and says each answer (`checked`). They're all it's to ask about: one waiting that
+    /// isn't among them any more isn't asked about, as its notification went or its pull requests can't be listed now,
+    /// while the one it's asking about is answered all the same.
     func check(_ mentions: [PullRequestMention], with model: String) {
+        let given = Set(mentions.map { Asked($0, model) })
+        waiting.removeAll { !given.contains(Asked($0.mention, $0.model)) }
         for mention in mentions {
             let key = Asked(mention, model)
             guard verdicts[key] == nil, asking?.key != key, !waiting.contains(where: { Asked($0.mention, $0.model) == key })
@@ -88,7 +98,7 @@ final class ReviewRequestChecker {
     }
 
     /// What `model` answers about the message: unclear when it says neither yes nor no, or can't answer, whatever the
-    /// reason, so the pull request is listed.
+    /// reason, so its pull requests are listed.
     private func ask(about text: String, with model: String) async -> Verdict {
         let answer: String?
         if model == StorySummaries.appleIntelligenceModel {

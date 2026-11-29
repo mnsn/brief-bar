@@ -161,7 +161,7 @@ final class PRStore: ObservableObject {
         summarizer.objectWillChange
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.objectWillChange.send() } }
             .store(in: &cancellables)
-        reviewChecker.checked = { [weak self] _, _ in self?.updateTitleLinks() }
+        reviewChecker.checked = { [weak self] _, _ in _ = self?.updateTitleLinks() }
     }
 
     var activeItems: [PRSnapshot] { items.filter { $0.group != .idle } }
@@ -329,7 +329,7 @@ final class PRStore: ObservableObject {
         // Pull requests named by their titles are in the organization you watch, when you watch only one.
         settings.$organizations.dropFirst().removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.updateTitleLinks() } }
+            .sink { [weak self] _ in MainActor.assumeIsolated { _ = self?.updateTitleLinks() } }
             .store(in: &cancellables)
     }
 
@@ -396,8 +396,9 @@ final class PRStore: ObservableObject {
     /// message had linked it, in the organization you watch, when you watch only one: unless you turned the check off,
     /// once the model you chose for it (`AppSettings.chatLinkCheck`) didn't say that its message doesn't ask you to review
     /// it, asking it about those it hasn't. One it says no about goes, and so does one in an organization you no longer
-    /// watch, or no longer alone; one it's still asking about stays as it is, listed if it was. Returns whether the links
-    /// changed.
+    /// watch, or no longer alone, even once its notification has; one it's still asking about stays as it is, listed if it
+    /// was, while a message waiting to be asked about that can't be listed now isn't asked about. Returns whether the
+    /// links changed.
     @discardableResult
     private func updateTitleLinks(adding links: [ChatLink] = []) -> Bool {
         guard settings.chatLinksEnabled else { return false }
@@ -422,9 +423,15 @@ final class PRStore: ObservableObject {
             case .asks?, .unclear?: listed.append(link)
             }
         }
+        // Those listed by their titles go once their organization isn't the only one you watch, even after their
+        // notifications have.
+        dropped.formUnion(settings.chatLinks.links.filter { stored in
+            stored.link.isByTitle
+                && organization.map { stored.link.organization.caseInsensitiveCompare($0) != .orderedSame } ?? true
+        }.map(\.id))
         let removed = settings.removeChatLinks(dropped)
         let added = settings.addChatLinks(links + listed)
-        if !unchecked.isEmpty { reviewChecker.check(unchecked, with: check) }
+        if check != AppSettings.noChatLinkCheck { reviewChecker.check(unchecked, with: check) }
         return removed || added
     }
 

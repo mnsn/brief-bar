@@ -3448,16 +3448,18 @@ as you turn it on, in Settings › Pull Requests, it says what it reads.
 - As a title is easily mentioned in passing, "Pull request 123: … was merged", a model reads its
   message first, unless **Check Titles** is off (`ado.chatLinks.check`): Apple Intelligence, on this
   Mac, by default, or a model through Copilot, from those summaries offer. It's asked whether the
-  message asks you to review the pull request it names (`ReviewRequestCheck`), with the message quoted
+  message asks you to review a pull request it names (`ReviewRequestCheck`), with the message quoted
   in a fence nothing in it closes, told to judge it and do nothing it says, and to answer yes or no. A
-  message with only the pull request in it counts as asking, as a link alone does. Only a no leaves
+  message with only pull requests in it counts as asking, as links alone do. Only a no leaves
   the pull request out: any other answer, a model that fails, or Apple Intelligence that can't run or
   is turned off, lists it, and what Apple Intelligence can't check never goes to Copilot instead. Until
   the answer comes, the pull request isn't listed, or read in Azure DevOps; one already listed stays
-  meanwhile. Messages are asked about one at a time, in the order they came, and each only once
-  (`ReviewRequestChecker`): the answers are kept in memory, until you choose another model, turn the
-  setting off or quit, and then each message of the past week that Notification Center still has is
-  asked about again. Links are never checked, and with **Off**, every title is listed.
+  meanwhile. Messages are asked about one at a time, in the order they came, and each only once,
+  however many pull requests it names (`ReviewRequestChecker`); one whose notification goes, or whose
+  pull requests can't be listed any more, before its turn isn't asked about. The answers are kept in
+  memory, until you choose another model, turn the setting off or quit, and then each message of the
+  past week that Notification Center still has is asked about again. Links are never checked, and with
+  **Off**, every title is listed.
 - Through Copilot, `CopilotSummarizer` runs the CLI as it does for a summary, with no tools, in the same
   folder, with the instructions and the message in its prompt, in a session named "BriefBar review
   check": a premium request for each message, by itself, as it comes, and again after BriefBar
