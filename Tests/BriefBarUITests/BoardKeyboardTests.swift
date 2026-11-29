@@ -1767,9 +1767,10 @@ import Testing
         }
     }
 
-    /// With the Mac's keyboard navigation off too, Tab goes on from a card to a folded column's strip in its lane, as to a
-    /// card: Return there opens the column for the moment, with the keyboard on its first card in the lane, which keeps it
-    /// open until the keyboard leaves it. What you chose stays.
+    /// With the Mac's keyboard navigation off too, Tab goes to a folded column's strip in its lane, as to a card: here Your
+    /// review's in the Reviews lane, first, as Sam's review is in no mission of yours. Return there opens the column for the
+    /// moment, with the keyboard on its first card in the lane, which keeps it open until the keyboard leaves it. What you
+    /// chose stays.
     @Test(.enabled(if: UserDefaults.standard.integer(forKey: "AppleKeyboardUIMode") & 2 == 0))
     func tabReachesAFoldedColumnsStripWhereReturnOpensItOnItsFirstCard() async throws {
         let order = Self.withAReview()
@@ -1777,8 +1778,7 @@ import Testing
         let details = Details()
         try await Self.showing(order, details: details) { window, host, drawn in
             #expect(!drawn.isDrawn(Self.review))
-            // Tab to the card, then on.
-            window.selectNextKeyView(nil)
+            // Tab to Your review's strip in Reviews, above your card's lane.
             window.selectNextKeyView(nil)
             // Nothing else opens Your review, which you folded.
             try await Self.pressUntil("Return on Your review's strip, which Tab went to, to open it") {
