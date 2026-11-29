@@ -292,6 +292,27 @@ private final class Clock {
         #expect(order.describe(Self.ref(4101)) == nil)
     }
 
+    /// A teammate's new name shows on their pull request at once, even when it's all that changed, as when they change
+    /// their name in Azure DevOps.
+    @Test func aNewNameForAPullRequestsAuthorShowsAtOnce() throws {
+        let order = Self.service(try Self.defaults(on: true))
+        let pullRequests = [Self.ado(4101, from: "robin/rounding")]
+        var item = LinkedItem(
+            ref: Self.ref(4101), label: "!4101", title: "Round coupon totals", symbol: "arrow.triangle.pull", color: .blue,
+            author: "Sam Rivera"
+        )
+        order.publish(.azureDevOps, pullRequests: pullRequests, items: [item])
+        var changes = 0
+        let watching = order.objectWillChange.sink { changes += 1 }
+
+        item.author = "Sam Ortega"
+        order.publish(.azureDevOps, pullRequests: pullRequests, items: [item])
+
+        #expect(order.describe(Self.ref(4101))?.author == "Sam Ortega")
+        #expect(changes > 0)
+        withExtendedLifetime(watching) {}
+    }
+
     @Test func theDemoHasItOnWithItsOwnOrders() throws {
         let defaults = MemoryDefaults()
         let order = Self.service(defaults, isDemo: true)
