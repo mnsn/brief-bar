@@ -93,6 +93,14 @@ final class AppSettings: ObservableObject {
     /// memory only, and only while the feature is on: after a restart, BriefBar finds again only those whose
     /// notifications Notification Center still has.
     @Published private(set) var chatLinks: ChatLinkState
+    /// Which model checks that a message naming a pull request only by its page's title, as Teams shows a link pasted with
+    /// its title, asks you to review it, before it's listed (`ReviewRequestCheck`): Apple Intelligence, on this Mac, unless
+    /// you chose one through Copilot, or `noChatLinkCheck`, which lists every one. Links are never checked.
+    @Published var chatLinkCheck: String {
+        didSet { defaults.set(chatLinkCheck, forKey: Key.chatLinkCheck) }
+    }
+    /// `chatLinkCheck` with no check.
+    nonisolated static let noChatLinkCheck = "off"
     /// The team whose sprint the Sprint section shows; nil until it's chosen, or found.
     @Published var sprintTeam: TeamRef? {
         didSet { Self.store(sprintTeam, in: defaults, forKey: Key.sprintTeam) }
@@ -240,6 +248,7 @@ final class AppSettings: ObservableObject {
         knownOrganizations = defaults.stringArray(forKey: Key.knownOrganizations) ?? []
         hasDiscovered = defaults.bool(forKey: Key.hasDiscovered)
         chatLinksEnabled = defaults.bool(forKey: Key.chatLinksEnabled)
+        chatLinkCheck = defaults.string(forKey: Key.chatLinkCheck).flatMap { $0.isEmpty ? nil : $0 } ?? StorySummaries.appleIntelligenceModel
         sprintTeam = Self.load(TeamRef.self, from: defaults, forKey: Key.sprintTeam)
         sprintJustMine = defaults.bool(forKey: Key.sprintJustMine)
         sprintDetailsWidth = Self.width(defaults.object(forKey: Key.sprintDetailsWidth))
@@ -572,6 +581,17 @@ final class AppSettings: ObservableObject {
         return changed
     }
 
+    /// Forgets the links with these IDs: pull requests named only by their page's title, whose message a model found
+    /// doesn't ask you to review them, or that aren't in the one organization you watch any more. Returns whether there
+    /// were any.
+    @discardableResult
+    func removeChatLinks(_ ids: Set<String>) -> Bool {
+        let kept = chatLinks.links.filter { !ids.contains($0.id) }
+        guard kept.count != chatLinks.links.count else { return false }
+        chatLinks = ChatLinkState(links: kept)
+        return true
+    }
+
     /// Forgets every link found, and what you've seen of the pull requests listed only because of them.
     func forgetChatLinks() {
         if !chatLinks.links.isEmpty { chatLinks = ChatLinkState() }
@@ -680,6 +700,8 @@ enum SettingsKey {
     /// Your sign-in's directory, as BriefBar last read with it (`AccessToken.tenant`): a directory's ID.
     static let accountDirectory = "ado.accountDirectory"
     static let chatLinksEnabled = "ado.chatLinksEnabled"
+    /// Which model checks messages that name a pull request only by its title (`AppSettings.chatLinkCheck`).
+    static let chatLinkCheck = "ado.chatLinks.check"
     /// Where earlier builds kept the links sent in chats. Nothing writes it now: the app removes it at launch.
     static let chatLinks = "ado.chatLinks"
     static let sprintTeam = "ado.sprintTeam"

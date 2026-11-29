@@ -379,48 +379,137 @@ struct OpenInBriefBarSetting: View {
 }
 
 /// Pull requests sent in chats, off by default: it reads every app's notifications. On the Pull Requests page in Settings,
-/// it says what it reads as you turn it on.
+/// it says what it reads as you turn it on, with Check Titles, the model that's asked about a message that names a pull
+/// request only by its page's title, which you choose in that box too, and once it's on.
 struct ChatLinksSetting: View {
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var services: AppServices
     @Environment(\.prStore) private var store
 
     nonisolated static let title = "Pull Requests Sent in Chats"
+    static let checkTitle = "Check Titles"
     static let explanation = """
-        Lists a pull request as needing you when someone sends you a link to it. BriefBar looks for links in the \
-        notifications that every app posts to Notification Center, such as Teams, Slack, Outlook and Mail, and keeps \
-        only the links, with who sent them, in which app and when, never the messages, and only in memory: after a \
-        restart, it finds the links that Notification Center still has. It needs Full Disk Access. Turning it off \
-        forgets the links.
+        Lists a pull request as needing you when someone sends you a link to it, or its title as Azure DevOps shows it, \
+        "Pull request 123: …", which may be all that a link pasted into Teams leaves. BriefBar looks for them in the \
+        notifications that every app posts to Notification Center, such as Teams, Slack, Outlook and Mail. It keeps only \
+        the links, with who sent them, in which app and when, and the messages that name a pull request by its title \
+        alone, to check them, all only in memory: after a restart, it finds what Notification Center still has. It needs \
+        Full Disk Access. Turning it off forgets them.
+
+        A title doesn't say which organization the pull request is in, so it's listed only while BriefBar reads one. And \
+        as a title is easily mentioned in passing, Check Titles first asks a model whether its message asks you to review \
+        it, and leaves the pull request out only when it says no: Apple Intelligence on this Mac, for free, or a model \
+        through GitHub Copilot, which gets the message, at a request on your plan for each, and for each again after \
+        BriefBar restarts. Links are listed without asking.
         """
-    /// What it reads, what it keeps and what it needs: the box that shows as you turn it on.
-    static let entries: [DescriptionBox.Entry] = [
-        .init(title: "What BriefBar reads", symbol: "doc.text.magnifyingglass", text: """
-            The notifications that every app posts to Notification Center, such as Teams, Slack, Outlook and Mail, for \
-            links to pull requests.
-            """),
-        .init(title: "What it keeps", symbol: "tray", text: """
-            Only the links, with who sent them, in which app and when, never the messages, and only in memory: after a \
-            restart, it finds the links that Notification Center still has. Turning it off forgets the links.
-            """),
-        .init(title: "What it needs", symbol: "lock.shield", text: "Full Disk Access."),
-    ]
+
+    /// What it reads, what it keeps, how it checks titles and what it needs: the box that shows as you turn it on, for the
+    /// check you chose, `modelName` naming the model through Copilot.
+    static func entries(check: String, modelName: String) -> [DescriptionBox.Entry] {
+        [
+            .init(title: "What BriefBar reads", symbol: "doc.text.magnifyingglass", text: """
+                The notifications that every app posts to Notification Center, such as Teams, Slack, Outlook and Mail, \
+                for links to pull requests, and for their titles as Azure DevOps shows them, "Pull request 123: …", \
+                which may be all that a link pasted into Teams leaves.
+                """),
+            .init(title: "What it keeps", symbol: "tray", text: """
+                Only the links, with who sent them, in which app and when, and the messages that name a pull request by \
+                its title alone, to check them, all only in memory: after a restart, it finds what Notification Center \
+                still has. Turning it off forgets them.
+                """),
+            titles(check: check, modelName: modelName),
+            .init(title: "What it needs", symbol: "lock.shield", text: "Full Disk Access."),
+        ]
+    }
+
+    private static func titles(check: String, modelName: String) -> DescriptionBox.Entry {
+        let listed = "A pull request that a message names by its title alone is listed in the organization BriefBar reads, "
+            + "while it reads only one"
+        return switch check {
+        case AppSettings.noChatLinkCheck:
+            .init(title: "Titles", symbol: "text.magnifyingglass", text: listed + ", without asking a model.")
+        case StorySummaries.appleIntelligenceModel:
+            .init(title: "Titles", symbol: "desktopcomputer", text: listed
+                + ", unless Apple Intelligence, on this Mac, says that the message doesn't ask you to review it.")
+        default:
+            .init(title: "Titles", symbol: "network", text: listed
+                + ", unless \(modelName), through GitHub Copilot, says that the message doesn't ask you to review it. "
+                + "It sends the model the message: a request on your plan, at the model's rate, for each message, and for "
+                + "each again after BriefBar restarts.")
+        }
+    }
 
     var body: some View {
         // The demo reads no notifications.
         let isDemo = store?.mode == .demo
         ConsentToggle(
-            Self.title, caption: AzureDevOpsSetting.chatLinks.caption, info: Self.explanation, entries: Self.entries,
+            Self.title, caption: AzureDevOpsSetting.chatLinks.caption, info: Self.explanation,
+            entries: Self.entries(check: settings.chatLinkCheck, modelName: services.summaries.name(of: settings.chatLinkCheck)),
             isOn: $settings.chatLinksEnabled
-        )
+        ) {
+            SettingRow(Self.checkTitle, caption: checkCaption, keepsControlBeside: true) {
+                checkPicker
+            }
+        }
         .disabled(isDemo)
-        if settings.chatLinksEnabled, let store {
-            Observing(store) {
-                if store.chatAccess == .denied {
-                    Button("Allow Full Disk Access…") { store.showChatAccessSetup?() }
+        if settings.chatLinksEnabled {
+            SettingRow(Self.checkTitle, caption: checkCaption) {
+                checkPicker
+            }
+            if let store {
+                Observing(store) {
+                    if store.chatAccess == .denied {
+                        Button("Allow Full Disk Access…") { store.showChatAccessSetup?() }
+                    }
                 }
             }
         }
     }
+
+    /// Off, then Apple Intelligence, on this Mac, then the models through Copilot that summaries offer.
+    private var checkPicker: some View {
+        Picker(Self.checkTitle, selection: $settings.chatLinkCheck) {
+            Text("Off").tag(AppSettings.noChatLinkCheck)
+            Section(StorySummariesSetting.onDeviceSection) {
+                Text(StorySummariesSetting.choiceTitle(StorySummaries.appleIntelligence, canRunOnDevice: canRunOnDevice))
+                    .tag(StorySummaries.appleIntelligenceModel)
+            }
+            Section(StorySummariesSetting.copilotSection) {
+                ForEach(copilotModels) { model in
+                    Text(StorySummariesSetting.choiceTitle(model)).tag(model.id)
+                }
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+
+    /// The models through Copilot, with the one chosen even when it isn't among them.
+    private var copilotModels: [StorySummaries.Model] {
+        var models = services.summaries.models.filter { $0.id != StorySummaries.appleIntelligenceModel }
+        let chosen = settings.chatLinkCheck
+        if chosen != AppSettings.noChatLinkCheck, chosen != StorySummaries.appleIntelligenceModel,
+           !models.contains(where: { $0.id == chosen }) {
+            models.append(StorySummaries.Model(id: chosen, name: chosen))
+        }
+        return models
+    }
+
+    private var checkCaption: String {
+        switch settings.chatLinkCheck {
+        case AppSettings.noChatLinkCheck:
+            "Lists every pull request named by its title alone, without asking a model."
+        case StorySummaries.appleIntelligenceModel where !canRunOnDevice:
+            "Apple Intelligence can't run on this Mac now: titles are listed without asking it."
+        case StorySummaries.appleIntelligenceModel:
+            "Asks Apple Intelligence, on this Mac, whether the message asks for your review: free."
+        default:
+            "Asks Copilot whether the message asks for your review: a request on your plan for each."
+        }
+    }
+
+    private var canRunOnDevice: Bool { services.summaries.canRunOnDevice() }
 }
 
 /// Pull requests you watch by their links: a way to add one, and, for each you watch, to stop; in its menus as items, and on

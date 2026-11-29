@@ -5,9 +5,10 @@ import Foundation
 /// Asks the Copilot CLI to write a summary, with no tools at all: what it's given, which others wrote, such as pull
 /// requests' comments, is only ever something to write about. It can't run a command, read or change a file, or reach a
 /// web page for it. It runs in a folder of BriefBar's own, without your custom instructions or the built-in MCP servers,
-/// in a session of its own named "BriefBar summary", or "BriefBar grammar fix" for Fix Grammar, which the CLI keeps, as it
-/// keeps every session, and which the Copilot app doesn't list. Nothing runs unless you ask for a summary, or a fix, and
-/// what runs stops when it's cancelled.
+/// in a session of its own named "BriefBar summary", "BriefBar grammar fix" for Fix Grammar, or "BriefBar review check"
+/// for whether a message asks you to review a pull request it names by its title, which the CLI keeps, as it keeps every
+/// session, and which the Copilot app doesn't list. Nothing runs unless you ask for a summary or a fix, or chose a Copilot
+/// model for that check, and what runs stops when it's cancelled.
 public actor CopilotSummarizer {
     public enum Failure: Error, Sendable, Equatable {
         /// No `copilot` was found.
@@ -80,6 +81,9 @@ public actor CopilotSummarizer {
     public static let sessionName = "BriefBar summary"
     /// The session's name when Fix Grammar asks it to correct what you wrote.
     public static let grammarSessionName = "BriefBar grammar fix"
+    /// The session's name when it's asked whether a message that names a pull request only by its title asks you to
+    /// review it.
+    public static let reviewCheckSessionName = "BriefBar review check"
     /// How long a summary may take.
     public static let timeout: TimeInterval = 120
     /// Where it runs: a folder of BriefBar's own, with nothing in it, so no project's instructions, skills or MCP servers

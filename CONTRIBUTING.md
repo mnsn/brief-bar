@@ -277,8 +277,13 @@ log show --last 10m --info --predicate 'subsystem == "com.asaf.BriefBar"' --styl
   which defaults to Apple Intelligence without replacing saved model choices. It asks the Copilot
   CLI only when you click **✨ Summarize with Copilot**, with no tools at all (`CopilotSummarizer`), and
   never with anything from Teams, or from the notifications that sent you a pull request
-  (`ItemStory.sharedSentence`, `LinkedItem.sharedStatus`); keep it that way. A local summary failure
-  must never fall back to Copilot. The demo uses made-up answers for both providers.
+  (`ItemStory.sharedSentence`, `LinkedItem.sharedStatus`); keep it that way. The other exception is a
+  Copilot model explicitly chosen for **Check Titles**, in **Pull Requests Sent in Chats**
+  (`ReviewRequestChecker`), which defaults to Apple Intelligence: it asks the Copilot CLI, with no tools,
+  whether a notification that names a pull request only by its page's title asks you to review it,
+  sending that one notification's text and nothing else, as each comes rather than when you click, and
+  keeps the answer in memory only. A local summary or check failure must never fall back to Copilot.
+  The demo uses made-up answers for both providers.
 - **No content in logs.** Log counts, states and errors, never names, messages, titles or IDs.
 - **Use made-up data.** Real chats, pull requests and sessions are private, and often confidential.
   Don't put them in tests, screenshots, issues or pull requests. `--diagnose` output is safe to share,

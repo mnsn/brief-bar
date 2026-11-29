@@ -37,12 +37,15 @@ public final class ChatLinkMonitor: @unchecked Sendable {
         public var access: AccessStatus
         /// Every link in the stored notifications, oldest first.
         public var links: [ChatLink]
+        /// Every pull request they name only by its page's title, oldest first, with what its message says: in memory only.
+        public var mentions: [PullRequestMention]
         /// Why the database couldn't be read, when access was granted.
         public var problem: String?
 
-        public init(access: AccessStatus, links: [ChatLink] = [], problem: String? = nil) {
+        public init(access: AccessStatus, links: [ChatLink] = [], mentions: [PullRequestMention] = [], problem: String? = nil) {
             self.access = access
             self.links = links
+            self.mentions = mentions
             self.problem = problem
         }
     }
@@ -131,7 +134,8 @@ public final class ChatLinkMonitor: @unchecked Sendable {
         let access = DatabaseAccess.check(database)
         guard access == .granted else { return Snapshot(access: access) }
         do {
-            return Snapshot(access: .granted, links: ChatLinkScanner.scan(try NotificationDatabase.loadEveryApp(at: database).records))
+            let found = ChatLinkScanner.read(try NotificationDatabase.loadEveryApp(at: database).records)
+            return Snapshot(access: .granted, links: found.links, mentions: found.mentions)
         } catch {
             return Snapshot(access: .granted, problem: String(describing: error))
         }

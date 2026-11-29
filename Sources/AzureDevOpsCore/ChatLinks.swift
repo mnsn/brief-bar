@@ -17,6 +17,10 @@ public struct PullRequestLink: Sendable, Equatable, Hashable, Codable {
 
     public var key: PRKey { PRKey(organization, number) }
 
+    /// Whether a message named it only by its page's title (`PullRequestMention.link(in:)`): a link always has its project
+    /// and repository.
+    public var isByTitle: Bool { project.isEmpty && repository.isEmpty }
+
     public var url: URL {
         ADOEndpoint.pullRequestPage(organization: organization, project: project, repository: repository, id: number)
     }
@@ -45,6 +49,22 @@ public struct PullRequestLink: Sendable, Equatable, Hashable, Codable {
             }
         }
         return links
+    }
+
+    /// The title of a pull request's page, "Pull request 4217: Retry uploads with backoff - Repos", in any case: what Teams
+    /// shows of a link pasted with its page's title, and all its notification has of it.
+    nonisolated(unsafe) private static let titlePattern = try! Regex(#"(?i)\bpull\s+request\s+([0-9]{1,9}):"#)
+
+    /// The number of each pull request whose page's title `text` has, once each, in order. The title doesn't say which
+    /// organization, project or repository it's in.
+    public static func titles(in text: String) -> [Int] {
+        guard text.localizedCaseInsensitiveContains("request") else { return [] }
+        var numbers: [Int] = []
+        for match in text.matches(of: titlePattern) {
+            guard let number = match.output[1].substring.flatMap({ Int($0) }), number > 0, !numbers.contains(number) else { continue }
+            numbers.append(number)
+        }
+        return numbers
     }
 }
 
@@ -89,6 +109,60 @@ public struct ChatLink: Sendable, Equatable, Hashable, Codable, Identifiable {
     }
 }
 
+/// A pull request that a notification names only by its page's title, "Pull request 4217: …", as Teams shows a link
+/// pasted with its title: by its number, without its organization, project or repository. It counts as sent to you in the
+/// organization you watch, when you watch only one, and, unless you turned the check off, once a model has read the
+/// message and not found that it doesn't ask you to review it (`ReviewRequestCheck`). Its `text` is only for that check:
+/// kept in memory, never logged or saved.
+public struct PullRequestMention: Sendable, Equatable, Identifiable {
+    public var number: Int
+    /// The bundle identifier of the app that posted the notification.
+    public var app: String
+    public var sender: String?
+    public var sentAt: Date
+    public var notificationKey: String
+    /// Teams: the chat and the message, to open the message in Teams.
+    public var conversation: String?
+    public var messageID: String?
+    /// The notification's title, subtitle and body.
+    public var text: String
+
+    public init(
+        number: Int, app: String, sender: String?, sentAt: Date, notificationKey: String,
+        conversation: String? = nil, messageID: String? = nil, text: String
+    ) {
+        self.number = number
+        self.app = app
+        self.sender = sender
+        self.sentAt = sentAt
+        self.notificationKey = notificationKey
+        self.conversation = conversation
+        self.messageID = messageID
+        self.text = text
+    }
+
+    /// The app, its notification, and the pull request's number.
+    public var id: String { "\(app)|\(notificationKey)#\(number)" }
+
+    /// The pull request in `organization`, as if the message had linked it: its number is all Azure DevOps needs to find
+    /// it there.
+    public func link(in organization: String) -> ChatLink {
+        ChatLink(
+            link: PullRequestLink(organization: organization, project: "", repository: "", number: number), app: app,
+            sender: sender, sentAt: sentAt, notificationKey: notificationKey, conversation: conversation, messageID: messageID
+        )
+    }
+
+    /// The organization that a pull request named by its title is in: the one you watch, when you watch only one. With
+    /// several, any of them may have one with its number; with none, there's nowhere to look.
+    public static func organization(among organizations: [String]) -> String? {
+        guard let first = organizations.first,
+              organizations.allSatisfy({ $0.caseInsensitiveCompare(first) == .orderedSame })
+        else { return nil }
+        return first
+    }
+}
+
 /// Names for the apps people send links in.
 public enum ChatApps {
     public static let teams = ["com.microsoft.teams2", "com.microsoft.teams"]
@@ -113,38 +187,69 @@ public enum ChatApps {
     }
 }
 
-/// Finds pull request links in stored notifications.
+/// Finds pull request links in stored notifications, and pull requests they name only by their page's title.
 public enum ChatLinkScanner {
     /// BriefBar's own notifications mention pull requests too, and so do ADO Pulse's, which announce the same ones.
     public static let ownBundleIdentifiers: Set<String> = ["com.asaf.BriefBar", "com.asaf.ADOPulse"]
 
-    /// Each pull request linked in the notification, with who sent it. Teams notifications count only
-    /// when they're chat messages: not reactions, channel posts or calls. Azure DevOps' own emails don't
-    /// count, since BriefBar already shows what they announce.
+    /// What one notification, or every stored one, sends you: the pull requests it links, and those it names only by
+    /// their page's title.
+    public struct Found: Sendable, Equatable {
+        public var links: [ChatLink]
+        public var mentions: [PullRequestMention]
+
+        public init(links: [ChatLink] = [], mentions: [PullRequestMention] = []) {
+            self.links = links
+            self.mentions = mentions
+        }
+    }
+
+    /// Each pull request linked in the notification, with who sent it (`read`).
     public static func links(in notification: RawNotification) -> [ChatLink] {
+        read(notification).links
+    }
+
+    /// Each pull request the notification names only by its page's title, and doesn't link too, with who sent it and
+    /// what it says (`read`).
+    public static func mentions(in notification: RawNotification) -> [PullRequestMention] {
+        read(notification).mentions
+    }
+
+    /// Each pull request linked in the notification, and each it names only by its page's title, "Pull request 4217: …",
+    /// and doesn't link too, with who sent it. Teams notifications count only when they're chat messages: not
+    /// reactions, channel posts or calls. Azure DevOps' own emails don't count, since BriefBar already shows what they
+    /// announce.
+    public static func read(_ notification: RawNotification) -> Found {
         let app = notification.bundleIdentifier ?? ""
-        guard !ownBundleIdentifiers.contains(app), let sentAt = notification.deliveredAt else { return [] }
+        guard !ownBundleIdentifiers.contains(app), let sentAt = notification.deliveredAt else { return Found() }
         let text = [notification.title, notification.subtitle, notification.body].joined(separator: "\n")
         let found = PullRequestLink.find(in: text)
-        guard !found.isEmpty else { return [] }
+        let titles = PullRequestLink.titles(in: text).filter { number in !found.contains { $0.number == number } }
+        guard !found.isEmpty || !titles.isEmpty else { return Found() }
 
         var sender: String?
         var conversation: String?
         var messageID: String?
         if ChatApps.isTeams(app) {
-            guard let message = TeamsMessage(notification) else { return [] }
+            guard let message = TeamsMessage(notification) else { return Found() }
             sender = message.sender
             conversation = message.conversation
             messageID = message.messageID
         } else {
             let title = notification.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            if isFromAzureDevOps(title) { return [] }
+            if isFromAzureDevOps(title) { return Found() }
             sender = title.isEmpty ? nil : String(title.prefix(80))
         }
-        return found.map {
-            ChatLink(link: $0, app: app, sender: sender, sentAt: sentAt,
-                     notificationKey: notification.key, conversation: conversation, messageID: messageID)
-        }
+        return Found(
+            links: found.map {
+                ChatLink(link: $0, app: app, sender: sender, sentAt: sentAt,
+                         notificationKey: notification.key, conversation: conversation, messageID: messageID)
+            },
+            mentions: titles.map {
+                PullRequestMention(number: $0, app: app, sender: sender, sentAt: sentAt, notificationKey: notification.key,
+                                   conversation: conversation, messageID: messageID, text: text)
+            }
+        )
     }
 
     /// Mail and Outlook show the sender as the title: Azure DevOps' notification emails come from it.
@@ -154,12 +259,22 @@ public enum ChatLinkScanner {
 
     /// Reads every stored notification and returns the links in them.
     public static func scan(_ records: [StoredRecord]) -> [ChatLink] {
-        records.flatMap { record -> [ChatLink] in
-            guard case .success(var notification) = RecordDecoder.decode(record) else { return [] }
+        read(records).links
+    }
+
+    /// Reads every stored notification and returns what they send you: the links in them, and the pull requests they
+    /// name only by their page's title.
+    public static func read(_ records: [StoredRecord]) -> Found {
+        var found = Found()
+        for record in records {
+            guard case .success(var notification) = RecordDecoder.decode(record) else { continue }
             // The app table names the app that posted it; the record itself only sometimes does.
             if !record.bundleIdentifier.isEmpty { notification.bundleIdentifier = record.bundleIdentifier }
-            return links(in: notification)
+            let one = read(notification)
+            found.links += one.links
+            found.mentions += one.mentions
         }
+        return found
     }
 }
 
@@ -262,14 +377,19 @@ public struct ChatLinkState: Sendable, Codable, Equatable {
     }
 
     /// Adds the links not known yet, and takes the newer message when an app replaced a notification with one
-    /// about the same pull request. Returns whether anything changed.
+    /// about the same pull request. A notification's link to a pull request is kept over its title, whichever came first
+    /// and whatever their messages: a title says less of it. Returns whether anything changed.
     @discardableResult
     public mutating func merge(_ found: [ChatLink]) -> Bool {
         var changed = false
         for link in found {
             if let index = links.firstIndex(where: { $0.id == link.id }) {
                 let known = links[index]
-                guard link.sentAt > known.sentAt || (link.sentAt == known.sentAt && link.messageID != known.messageID) else { continue }
+                if known.link.isByTitle != link.link.isByTitle {
+                    guard known.link.isByTitle else { continue }
+                } else {
+                    guard link.sentAt > known.sentAt || (link.sentAt == known.sentAt && link.messageID != known.messageID) else { continue }
+                }
                 links[index] = link
             } else {
                 links.append(link)

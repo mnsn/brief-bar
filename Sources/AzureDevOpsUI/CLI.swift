@@ -13,8 +13,8 @@ package enum AzureDevOpsCommandLine: SourceCommandLine {
         Azure DevOps:
           --orgs             List your organizations, and the ones where you have pull requests
           --chats            List the pull request links in every app's notifications in Notification
-                             Center: run it from Terminal, which needs Full Disk Access. Started as an
-                             app, BriefBar refuses it
+                             Center, and the pull requests they name by their page's title: run it from
+                             Terminal, which needs Full Disk Access. Started as an app, BriefBar refuses it
           --sprint           Print your team's current sprint: its stories and bugs, with their tasks
             --team <name>    …of this team instead of the app's choice
             --mine           …only your stories and tasks
@@ -37,7 +37,7 @@ package enum AzureDevOpsCommandLine: SourceCommandLine {
           --org <name>       Read this organization instead of the app's choice (repeatable)
           It signs in with the Azure CLI (az login) and only reads: every request is a GET. Set
           BRIEFBAR_AZ to the path of az to use another one. --dump, --json and --watch leave out pull
-          requests sent in chats, which only the app keeps, in memory: --chats lists the links.
+          requests sent in chats, which only the app keeps, in memory: --chats lists them.
         """
 
     struct Options {
@@ -316,7 +316,8 @@ package enum AzureDevOpsCommandLine: SourceCommandLine {
         }
     }
 
-    /// What `--chats` finds: every pull request link in the stored notifications, with who sent it where.
+    /// What `--chats` finds: every pull request link in the stored notifications, and every pull request they name only by
+    /// its page's title, with who sent it where. It doesn't ask a model whether those messages ask you to review them.
     private static func listChatLinks() -> Int32 {
         let database = ChatLinkDatabase.url()
         switch DatabaseAccess.check(database) {
@@ -340,10 +341,12 @@ package enum AzureDevOpsCommandLine: SourceCommandLine {
             FileHandle.standardError.write(Data("\(error)\n".utf8))
             return 1
         }
-        let links = ChatLinkScanner.scan(records)
+        let found = ChatLinkScanner.read(records)
         let apps = Set(records.map(\.bundleIdentifier)).count
-        print("\(records.count) notifications from \(apps) apps; \(links.count) links to pull requests")
-        printChatLinks(links)
+        print("\(records.count) notifications from \(apps) apps; \(found.links.count) links to pull requests, "
+              + "\(found.mentions.count) named by their title")
+        let organization = PullRequestMention.organization(among: appDefaults?.stringArray(forKey: SettingsKey.organizations) ?? [])
+        printChatLinks(found.links, byTitle: found.mentions, in: organization)
         return 0
     }
 
@@ -355,11 +358,13 @@ package enum AzureDevOpsCommandLine: SourceCommandLine {
         return 0
     }
 
-    private static func printChatLinks(_ links: [ChatLink]) {
+    /// A title doesn't say its organization: those it names are in the one the app watches, `?` unless it watches just one.
+    private static func printChatLinks(_ links: [ChatLink], byTitle mentions: [PullRequestMention] = [], in organization: String? = nil) {
         let now = Date()
-        for link in links.sorted(by: { $0.sentAt > $1.sentAt }) {
+        let rows = links.map { ($0, "") } + mentions.map { ($0.link(in: organization ?? "?"), " (by title)") }
+        for (link, how) in rows.sorted(by: { $0.0.sentAt > $1.0.sentAt }) {
             print([pad(Elapsed.short(since: link.sentAt, now: now), 7), pad(link.appName, 10), pad(link.sender ?? "", 28),
-                   "\(link.key)  \(link.messageURL == nil ? "" : "(message link)")"].joined(separator: " "))
+                   "\(link.key)\(how)  \(link.messageURL == nil ? "" : "(message link)")"].joined(separator: " "))
         }
     }
 

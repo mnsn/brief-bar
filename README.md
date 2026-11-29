@@ -319,7 +319,9 @@ Links, summaries, Pull Request Order, Send Work to Copilot, Make Changes in Azur
 off. Once you turn summaries on, they send the details of the work you open to GitHub Copilot when the Copilot CLI is
 installed, to be written by Claude Haiku 5.5; choose Apple Intelligence in their setting to keep them on your Mac, as
 they are when the CLI isn't installed. Sending work gives an agent permission to act within that action's limits.
-Teams content never goes to Copilot summaries or BriefBar's agent tools.
+Teams content never goes to Copilot summaries or BriefBar's agent tools. A message that names a pull request only by its
+title goes to GitHub Copilot only if you choose a Copilot model for **Check Titles**, under **Pull Requests Sent in
+Chats**, rather than Apple Intelligence, on your Mac.
 
 [Full privacy details](docs/user-guide.md#privacy) · [Security and download verification](SECURITY.md)
 
