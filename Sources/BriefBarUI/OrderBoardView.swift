@@ -1643,9 +1643,11 @@ package struct OrderBoardView: View {
     private func laneView(_ lane: BoardLane, metrics: BoardMetrics, moves: BoardMoves) -> some View {
         let mission = lane.mission.flatMap { key in missions.first { $0.key == key } }
         // A finished mission's lane folds, but not while it holds your work that's still to do, which it would hide; so does
-        // a story's whose work is all resolved or done. Neither while My Work's search shows only what matches, which it
-        // would hide too.
-        let canFold = board.search == nil && (mission.map { $0.isFinished && !lane.hasWorkToDo } ?? lane.isFinishedStory)
+        // a story's whose work is all resolved or done, and the Reviews lane while nothing in it needs you, which opens by
+        // itself once something does. None while My Work's search shows only what matches, which it would hide too.
+        let canFold = board.search == nil && (
+            lane.kind == .reviews ? lane.isQuietReviews : mission.map { $0.isFinished && !lane.hasWorkToDo } ?? lane.isFinishedStory
+        )
         // Nor while it holds a key's card whose change is on its way, wherever Copilot's work takes it, nor the card you're
         // on as that ends (`keptInSight`).
         let isFolded = canFold && !unfolded.contains(lane.kind) && !keptInSight.lanes.contains(lane.kind)
@@ -1715,6 +1717,18 @@ package struct OrderBoardView: View {
                     .font(size: 15, weight: .semibold)
                     .padding(.horizontal, 4)
                     .accessibilityAddTraits(.isHeader)
+            case .reviews:
+                Text(BoardText.reviews)
+                    .font(size: 15, weight: .semibold)
+                    .padding(.horizontal, 4)
+                    .help(BoardText.reviewsHelp)
+                    .accessibilityAddTraits(.isHeader)
+                if canFold {
+                    foldedLine(
+                        lane.kind, saying: BoardText.reviewsFolded(lane, author: order.author(of:)), isFolded: isFolded,
+                        canFold: canFold, isFinished: false
+                    )
+                }
             case .all:
                 EmptyView()
             }
@@ -1737,14 +1751,22 @@ package struct OrderBoardView: View {
     }
 
     /// A finished mission's lane folds to its header, as List's merged line does, and so does a story's whose work is all
-    /// resolved or done: its line says what the lane holds, and a click on it, Return or Space folds the lane or shows it.
-    /// - Parameter canFold: false for a finished mission's lane with cards of your work that's still to do, which doesn't
-    ///   fold: the line only says it's finished.
+    /// resolved or done, and the Reviews lane while nothing in it needs you: its line says what the lane holds, and a click
+    /// on it, Return or Space folds the lane or shows it.
+    /// - Parameters:
+    ///   - canFold: false for a finished mission's lane with cards of your work that's still to do, which doesn't fold: the
+    ///     line only says it's finished.
+    ///   - isFinished: whether the lane's finished, as a mission's or a story's, which its check mark says; the Reviews
+    ///     lane's line only counts what it holds.
     @ViewBuilder
-    private func foldedLine(_ lane: BoardLane.Kind, saying words: String, isFolded: Bool, canFold: Bool) -> some View {
+    private func foldedLine(
+        _ lane: BoardLane.Kind, saying words: String, isFolded: Bool, canFold: Bool, isFinished: Bool = true
+    ) -> some View {
         let label = HStack(spacing: 5) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            if isFinished {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            }
             Text(words)
             if canFold {
                 Image(systemName: "chevron.right")
@@ -2100,7 +2122,8 @@ package struct OrderBoardView: View {
         }
     }
 
-    /// A pull request's card in its column, which is joined to others where `isJoined`: there Approved's cards wear its seal.
+    /// A pull request's card in its column, which is joined to others where `isJoined`: there Approved's cards wear its seal,
+    /// as someone else's you approved does anywhere.
     @ViewBuilder
     private func cardView(
         _ card: BoardCard, in lane: BoardLane, column: BoardColumn, isJoined: Bool, reorder: CardReorder?, moves: BoardMoves
@@ -2108,7 +2131,8 @@ package struct OrderBoardView: View {
         if let content = self.card(card) {
             let spot = CardSpot(lane: lane.kind, ref: card.ref)
             BoardCardView(
-                card: card, content: content, column: column, marksApproved: isJoined && column == .stage(.approved),
+                card: card, content: content, column: column,
+                marksApproved: isJoined && column == .stage(.approved) || card.reading.youApprovedIt,
                 badges: CardBadge.of(card, on: board), isSelected: isSelected(card.ref), isRelated: board.related.contains(card.ref),
                 reorder: reorder, order: order, now: now, spot: spot, focus: $focused, takesFocus: refocus.spot == spot,
                 tookFocus: { tookFocus(spot, in: column) }, mayTakeFocus: { mayTakeFocus(from: $0, to: spot) },
@@ -2361,10 +2385,17 @@ package struct OrderBoardView: View {
         return true
     }
 
-    /// Whether a lane folds by itself once its work is all resolved or done (`BoardLane.hasWorkToDo`), until you open it: a
-    /// story's, and a finished mission's (`laneView`).
+    /// Whether a lane folds by itself, until you open it (`laneView`): a story's, and a finished mission's, once its work is
+    /// all resolved or done; the Reviews lane, once nothing in it needs you.
     private func foldsOnceDone(_ lane: BoardLane) -> Bool {
-        lane.story != nil || missions.first { $0.key == lane.mission }?.isFinished == true
+        lane.kind == .reviews || lane.story != nil || missions.first { $0.key == lane.mission }?.isFinished == true
+    }
+
+    /// Whether a lane that folds by itself (`foldsOnceDone`) would fold now, but that you opened it: a story's or a finished
+    /// mission's with no work of yours left to do (`BoardLane.hasWorkToDo`); the Reviews lane with nothing that needs you
+    /// (`BoardLane.isQuietReviews`).
+    private func isDone(_ lane: BoardLane) -> Bool {
+        lane.kind == .reviews ? lane.isQuietReviews : !lane.hasWorkToDo
     }
 
     /// ⌘→ and ⌘← while the details cover the board, which can't take the keyboard's focus then: on the card of the pull
@@ -2562,13 +2593,13 @@ package struct OrderBoardView: View {
     }
 
     /// A key's move leaves its card in another column than it was in: that column shows for the moment where you hid it,
-    /// and a lane that folds once its work is all done stays open, as if you opened it, now that it is, though you went to
-    /// another card meanwhile; and while the card is owed the focus, the column opens, folded or not, for the card to be
-    /// drawn there and take the focus back, or keep it there.
+    /// and a lane that folds by itself once its work is all done, or nothing in it needs you, stays open, as if you opened
+    /// it, now that it would fold, though you went to another card meanwhile; and while the card is owed the focus, the
+    /// column opens, folded or not, for the card to be drawn there and take the focus back, or keep it there.
     private func arrive(_ pending: PendingMove, in column: BoardColumn) {
         guard pending.opensColumn else { return }
         showForTheMoment(column)
-        if let lane = board.lanes.first(where: { $0.kind == pending.spot.lane }), foldsOnceDone(lane), !lane.hasWorkToDo {
+        if let lane = board.lanes.first(where: { $0.kind == pending.spot.lane }), foldsOnceDone(lane), isDone(lane) {
             unfolded.insert(lane.kind)
         }
         guard pending.owed != nil else { return }
@@ -2578,8 +2609,8 @@ package struct OrderBoardView: View {
     /// The board keeps a key's card in sight in another place, or no more, as Copilot's work takes it on, its move ends, or
     /// you choose another card: where the card you're on, as you chose it or went to it, is in the place it leaves, that
     /// stays in sight with it. Where you hid its column, that shows for the moment, as you work there now; where you folded
-    /// it, it stays open while the card you're on is in it; and a lane that folds once its work is all done stays open, as
-    /// if you opened it. Not where the key's card took the keyboard on with it.
+    /// it, it stays open while the card you're on is in it; and a lane that folds by itself once its work is all done, or
+    /// nothing in it needs you, stays open, as if you opened it. Not where the key's card took the keyboard on with it.
     private func handOnSight(from old: SightPlace?, to new: SightPlace?) {
         heldSight = new
         guard let old, old != new, let spot = cardYoureOn, let column = column(of: spot) else { return }
@@ -2588,7 +2619,7 @@ package struct OrderBoardView: View {
             yourSight = old.column
         }
         if spot.lane == old.lane, let lane = board.lanes.first(where: { $0.kind == old.lane }), foldsOnceDone(lane),
-           !lane.hasWorkToDo {
+           isDone(lane) {
             unfolded.insert(old.lane)
         }
     }
@@ -2881,14 +2912,16 @@ private struct Sideways: Layout {
 /// the keyboard's focus, as a field takes it, whatever the Mac's keyboard navigation: then ⌘→ and ⌘← move it, and Return or
 /// Space shows its details. Tab goes from card to card. It drags to another column, and VoiceOver has every move among its
 /// actions, and Make Next where its column has an Up Next slot. Faded where My Work's search shows it as related to a card
-/// that matches, which VoiceOver hears first, and its tooltip says.
+/// that matches, which VoiceOver hears first, and its tooltip says; faded too, with Approved's seal, where it's someone
+/// else's you approved, which its stage's words say; and framed in gray where it's someone else's that waits for its
+/// author's changes.
 private struct BoardCardView: View {
     let card: BoardCard
     let content: BoardCardContent
     /// The column it's in: its stage's, or Completed, whose color is on its edge and which VoiceOver says before its stage.
     let column: BoardColumn
-    /// It's in Approved, joined to another column, as Teammate's review: it wears Approved's seal in its corner, which tells
-    /// it from the rest at a glance.
+    /// It wears Approved's seal in its corner, which tells it from the rest at a glance: in Approved, joined to another
+    /// column, as Teammate's review; or someone else's you approved, anywhere.
     let marksApproved: Bool
     /// What it wears: Fix next, as Fix next's pull request, then Next, as its column's first.
     let badges: [CardBadge]
@@ -2923,8 +2956,10 @@ private struct BoardCardView: View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
     }
 
+    /// Its column's color, but gray where it's someone else's that waits for its author's changes
+    /// (`StageReading.waitsForItsAuthor`), which isn't your work in progress.
     private var color: Color {
-        column.color
+        card.reading.waitsForItsAuthor ? card.reading.color : column.color
     }
 
     var body: some View {
@@ -2948,8 +2983,9 @@ private struct BoardCardView: View {
                         .allowsHitTesting(false)
                 }
             }
-            // Faded while it's only related to a card that matches My Work's search; the ring of the card you selected isn't.
-            .opacity(isRelated ? Self.relatedOpacity : 1)
+            // Faded while it's only related to a card that matches My Work's search, or it's someone else's you approved; the
+            // ring of the card you selected isn't.
+            .opacity(isRelated ? Self.relatedOpacity : card.reading.youApprovedIt ? Self.approvedOpacity : 1)
             .overlay {
                 if isSelected {
                     shape.strokeBorder(Color.accentColor, lineWidth: 2)
@@ -3075,6 +3111,9 @@ private struct BoardCardView: View {
 
     /// How faded a card related to one that matches My Work's search is.
     static let relatedOpacity = 0.5
+
+    /// How faded someone else's card you approved is: less than a related one, as it's on the board in its own right.
+    static let approvedOpacity = 0.6
 
     /// What follows the pointer as it's dragged: its number and title, in its column's color.
     private var preview: some View {

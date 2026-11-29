@@ -143,6 +143,11 @@ package struct MissionsBody: View {
                         self.rest(rest)
                     }
                 case .map:
+                    // Others' pull requests in none of your missions, as the Board's Reviews lane has them.
+                    let reviews = missionLanes?.lanes.first { $0.kind == .reviews }
+                    if let reviews {
+                        ReviewsBand(lane: reviews, order: ordering, isSelected: isSelected, select: open)
+                    }
                     ForEach(missions) { mission in
                         MissionBand(
                             mission: mission, place: place(of: mission), links: services.links, order: ordering,
@@ -151,7 +156,7 @@ package struct MissionsBody: View {
                         )
                         .onSightChange { see(mission.key, $0) }
                     }
-                    let undrawn = OrderMap.undrawn(listed + apart, in: missions)
+                    let undrawn = OrderMap.undrawn(listed + apart, in: missions, reviews: Set(reviews?.cards.map(\.ref) ?? []))
                     NotInAMissionLine(inNoMission: undrawn.inNoMission, notInOrder: undrawn.notInOrder) { ordering.setView(.list) }
                 case .board:
                     if let board, let card {

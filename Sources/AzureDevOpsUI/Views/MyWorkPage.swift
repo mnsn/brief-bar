@@ -1033,6 +1033,7 @@ private struct MyWorkContent: View {
                 switch kind {
                 case .mission(let key): UpNextView.missionTitle(key, order: ordering)
                 case .story(let ref): sprintItem(ref)?.title ?? ref.shortOrderLabel
+                case .reviews: BoardText.reviews
                 case .notInAMission: "Not in a mission"
                 case .all: ""
                 }
@@ -1270,7 +1271,7 @@ private struct MyWorkContent: View {
             switch lane.kind {
             case .mission(let key): return UpNextView.missionTitle(key, order: ordering)
             case .story(let ref): return sprintItem(ref)?.title ?? ref.shortOrderLabel
-            case .notInAMission, .all: break
+            case .reviews, .notInAMission, .all: break
             }
         }
         // With Lanes: None, where its mission or story would be.

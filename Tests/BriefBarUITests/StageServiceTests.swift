@@ -619,6 +619,20 @@ private final class Clock {
         #expect(order.drawnStage(of: merged) == nil)
     }
 
+    /// Someone else's that waits for its author's changes is gray, Waits' color, on its card, its pill and the graphs, as
+    /// it isn't your work in progress; yours in progress keeps In progress's.
+    @Test func someoneElsesWaitingForItsAuthorsChangesIsGray() throws {
+        let order = Self.service(Self.defaults())
+        Self.tell(order, [
+            4093: StageFacts(role: .reviewer, youWantChanges: "Waiting for Sam's changes"),
+            4113: StageFacts(role: .author, state: .draft),
+        ])
+        let theirs = try #require(order.stage(of: Self.ref(4093)))
+        #expect(theirs.stage == .inProgress && theirs.nsColor == PullRequestStage.waits.nsColor)
+        let yours = try #require(order.stage(of: Self.ref(4113)))
+        #expect(yours.stage == .inProgress && yours.nsColor == PullRequestStage.inProgress.nsColor)
+    }
+
     /// One you watch keeps the stage you set in the preferences, as what you've seen of it is kept; one only sent to you
     /// keeps it in memory.
     @Test func oneYouWatchKeepsItsStageInThePreferences() {

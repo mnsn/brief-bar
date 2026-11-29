@@ -188,7 +188,7 @@ import Testing
             4088: StageFacts(role: .reviewer, asksYou: "Priya asked you"),
             4079: StageFacts(role: .author),
             4120: StageFacts(role: .author, isReady: true, othersVoted: true),
-            // Someone else's that you approved isn't on your board.
+            // Someone else's that asks nothing of you, as you finished reviewing it, isn't on your board.
             4140: StageFacts(role: .reviewer),
         ])
         let board = order.board(kinds: [.pullRequest])
@@ -198,7 +198,9 @@ import Testing
         // has none, so nothing in Teammate's review wears Next. Can merge has no slot: its first wears Next.
         #expect(board.upNext.slots.first?.cards.map(\.ref) == [Self.ref(4131), Self.ref(4079)])
         #expect(board.nextInColumn == [.yourReview: Self.ref(4088), .canMerge: Self.ref(4120)])
-        #expect(board.lanes.map(\.kind) == [.notInAMission])
+        // Someone else's that asks you is in Reviews, first; yours in no mission are under it.
+        #expect(board.lanes.map(\.kind) == [.reviews, .notInAMission])
+        #expect(board.lanes.first?.cards.map(\.ref) == [Self.ref(4088)])
         #expect(board.notOnBoard([Self.ref(4140), Self.ref(4079)]) == 1)
         #expect(order.isYours(Self.ref(4079)))
         #expect(!order.isYours(Self.ref(4088)))
@@ -210,11 +212,12 @@ import Testing
         #expect(order.setStage(.inProgress, of: Self.ref(4079)) == .done)
         let moved = order.board(kinds: [.pullRequest])
         #expect(moved.upNext.slots.first?.cards.map(\.ref) == [Self.ref(4131)])
-        #expect(moved.lanes.first?.cards(in: .teammateReview).map(\.ref) == [Self.ref(4131)])
+        #expect(moved.lanes.first { $0.kind == .notInAMission }?.cards(in: .teammateReview).map(\.ref) == [Self.ref(4131)])
         order.undo()
         let undone = order.board(kinds: [.pullRequest])
         #expect(undone.upNext.slots.first?.cards.map(\.ref) == [Self.ref(4131), Self.ref(4079)])
-        #expect(undone.lanes.first?.cards(in: .teammateReview).map(\.ref) == [Self.ref(4079), Self.ref(4131)])
+        #expect(undone.lanes.first { $0.kind == .notInAMission }?.cards(in: .teammateReview).map(\.ref)
+            == [Self.ref(4079), Self.ref(4131)])
     }
 
     /// Up Next has only your next steps, but the Board keeps what's next in every column: Fix next's card wears Fix next,
@@ -239,7 +242,8 @@ import Testing
 
         // Yours with a failed build and no reviewer: Fix next's, first in Teammate's review, but its Next is Follow up next's,
         // the one waiting on Priya.
-        #expect(board.lanes.first?.cards(in: .teammateReview).map(\.ref) == [Self.ref(4131), Self.ref(4079)])
+        #expect(board.lanes.first { $0.kind == .notInAMission }?.cards(in: .teammateReview).map(\.ref)
+            == [Self.ref(4131), Self.ref(4079)])
         #expect(try badges(4131).map(\.title) == ["Fix next"])
         #expect(try badges(4131).map(\.help) == ["Fix next: it needs you first, of every column"])
         #expect(try badges(4131).map(\.stage) == [.inProgress])
@@ -1264,9 +1268,9 @@ import Testing
         ], states: [4093: .draft])
         let moves = Self.moves(order)
         let yours = try #require(moves.card(Self.ref(4093), in: .notInAMission))
-        let priyas = try #require(moves.card(Self.ref(4088), in: .notInAMission))
+        let priyas = try #require(moves.card(Self.ref(4088), in: .reviews))
         #expect(moves.move(yours, to: .teammateReview, in: .notInAMission) == .setStage(.teammateReview))
-        #expect(moves.move(priyas, to: .teammateReview, in: .notInAMission)
+        #expect(moves.move(priyas, to: .teammateReview, in: .reviews)
             == .refused("It's Priya's: they ask for its reviews. Finished My Review takes it off your board"))
         #expect(order.whyNotTeammateReview(Self.ref(4088)) == "It's Priya's: they ask for its reviews")
         #expect(order.whyNotTeammateReview(Self.ref(4093)) == nil)
@@ -1371,17 +1375,18 @@ import Testing
 
     // MARK: Undo, once a card leaves the board
 
-    /// Finished My Review on someone else's card, the only one in no mission, takes it off the board, and its lane with it:
-    /// the Board keeps a lane for its Undo, with a lane for each mission or every card in one, and Undo brings it back.
+    /// Finished My Review on someone else's card, the only one in Reviews, takes it off the board, and its lane with it:
+    /// the Board keeps Reviews for its Undo, with a lane for each mission, or the lane of every card, and Undo brings it
+    /// back.
     @Test func undoStaysOnTheBoardOnceTheOnlyCardInItsLaneLeaves() throws {
         let order = Self.service(MemoryDefaults())
         Self.tell(order, [4088: StageFacts(role: .reviewer, asksYou: "Priya asked you", author: "Priya")])
-        #expect(order.board(kinds: Self.kinds).lanes.map(\.kind) == [.notInAMission])
+        #expect(order.board(kinds: Self.kinds).lanes.map(\.kind) == [.reviews])
 
         StageCommand.finishedReview(Self.ref(4088), order: order, undo: .lane)
         let changed = order.lastStageChange?.ref
         #expect(changed == Self.ref(4088))
-        for (lanes, kind) in [(BoardLanes.missions, BoardLane.Kind.notInAMission), (.none, .all)] {
+        for (lanes, kind) in [(BoardLanes.missions, BoardLane.Kind.reviews), (.none, .all)] {
             let board = order.board(kinds: Self.kinds, lanes: lanes)
             #expect(board.lanes.isEmpty)
             let kept = board.lanes(keepingUndoOf: changed, missions: [])

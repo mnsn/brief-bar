@@ -373,7 +373,7 @@ struct PRQuietLine: View {
     private var stagePart: some View {
         if let stage {
             if stage.isOnBoard {
-                StagePillLabel(stage.stage, opensMenu: stage.stage != .merged)
+                StagePillLabel(stage, opensMenu: stage.stage != .merged)
                     .stageSpot(.pill)
             } else if let ordering {
                 Text(StageText.why(stage, name: { ordering.name(of: $0) }))

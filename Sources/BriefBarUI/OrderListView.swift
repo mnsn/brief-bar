@@ -112,7 +112,7 @@ package struct MissionCard: View {
         .background(alignment: .topLeading) {
             if let gutterRow {
                 OrderGutterRowView(
-                    row: gutterRow, marker: step.standing.marker, stage: order.drawnStage(of: step),
+                    row: gutterRow, marker: step.standing.marker, color: order.drawnColor(of: step),
                     nodeY: (divided ? 1 : 0) + 3 + 6 + 10 * textScale, lit: lit
                 )
                 .frame(width: width)
@@ -264,8 +264,8 @@ struct OrderPlaceholderRow: View {
 struct OrderGutterRowView: View {
     let row: OrderGutter.Row
     let marker: OrderMarker
-    /// Its stage, whose color its node takes; nil for one with none.
-    var stage: PullRequestStage?
+    /// Its stage's color, which its node takes (`PullRequestOrder.drawnColor(of:)`); nil for one with no stage.
+    var color: Color?
     /// Where its node is, from the row's top: beside its title.
     let nodeY: CGFloat
     /// What hovering a row lights up; nil while none is hovered.
@@ -289,7 +289,7 @@ struct OrderGutterRowView: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            OrderNodeMark(marker, isDimmed: lit.map { !$0.contains(row.ref) } ?? false, stage: stage)
+            OrderNodeMark(marker, isDimmed: lit.map { !$0.contains(row.ref) } ?? false, color: color)
                 .offset(x: x(row.lane, scale) - node / 2, y: nodeY - node / 2)
         }
         .accessibilityHidden(true)

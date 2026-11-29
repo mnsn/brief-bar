@@ -107,14 +107,16 @@ extension BoardColumn {
 extension BoardCard {
     /// It's your move, which keeps its column open where the Board is narrow (`BoardFolding`): a review that waits on you;
     /// one you complete yourself, not one set to complete by itself; or one only you are working on, with no session at
-    /// it: your draft, or one you set in progress yourself, while no session writes it or asks you about it. Those stay
-    /// a draft, or as you set them, with the session in their flags.
+    /// it: your draft, or one of yours you set in progress yourself, while no session writes it or asks you about it. Those
+    /// stay a draft, or as you set them, with the session in their flags. Someone else's you sent back waits for its author
+    /// (`StageReading.waitsForItsAuthor`).
     public var isYourMove: Bool {
         switch stage {
         case .yourReview: true
         case .canMerge: reading.why == .ready(autoComplete: false)
         case .inProgress:
-            (reading.why == .draft || reading.why == .set && reading.isSetByYou) && !reading.flags.contains(where: \.isSession)
+            reading.isYours && (reading.why == .draft || reading.why == .set && reading.isSetByYou)
+                && !reading.flags.contains(where: \.isSession)
         default: false
         }
     }

@@ -137,24 +137,24 @@ package struct OrderCapsule: View {
 // MARK: - The graph's marks
 
 /// A pull request's node in the graph, for where it stands: filled for next to merge, outlined while it waits, dotted for
-/// any time, ✓ once merged, an orange ! when its order needs checking. With a stage, it's in the stage's color, and its
-/// shape still says where it stands.
+/// any time, ✓ once merged, an orange ! when its order needs checking. With a stage, it's in the stage's color, gray for
+/// someone else's that waits for its author's changes (`StageReading.color`), and its shape still says where it stands.
 package struct OrderNodeMark: View {
     let marker: OrderMarker
     /// Its diameter, before the text size scales it.
     var size: CGFloat = 9
     /// Dimmed while hovering lights up others.
     var isDimmed = false
-    /// Its stage, whose color it takes; nil for one with none.
-    var stage: PullRequestStage?
+    /// Its stage's color, which it takes; nil for one with no stage.
+    var color: Color?
 
     @Environment(\.textScale) private var textScale
 
-    package init(_ marker: OrderMarker, size: CGFloat = 9, isDimmed: Bool = false, stage: PullRequestStage? = nil) {
+    package init(_ marker: OrderMarker, size: CGFloat = 9, isDimmed: Bool = false, color: Color? = nil) {
         self.marker = marker
         self.size = size
         self.isDimmed = isDimmed
-        self.stage = stage
+        self.color = color
     }
 
     package var body: some View {
@@ -169,13 +169,13 @@ package struct OrderNodeMark: View {
     private func mark(_ diameter: CGFloat) -> some View {
         switch marker {
         case .next:
-            Circle().fill(stage?.color ?? Color.accentColor)
+            Circle().fill(color ?? Color.accentColor)
         case .waiting:
-            Circle().strokeBorder(stage?.color ?? Color.secondary, lineWidth: max(1.2, diameter / 7))
+            Circle().strokeBorder(color ?? Color.secondary, lineWidth: max(1.2, diameter / 7))
         case .anyTime:
-            Circle().strokeBorder(stage?.color ?? Color.secondary, style: StrokeStyle(lineWidth: max(1.2, diameter / 7), dash: [1.6, 1.6]))
+            Circle().strokeBorder(color ?? Color.secondary, style: StrokeStyle(lineWidth: max(1.2, diameter / 7), dash: [1.6, 1.6]))
         case .merged:
-            symbol("checkmark", on: stage?.color ?? .green)
+            symbol("checkmark", on: color ?? .green)
         case .closed:
             symbol("xmark", on: .gray)
         case .check:

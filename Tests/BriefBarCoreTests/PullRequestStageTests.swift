@@ -128,14 +128,50 @@ import Testing
         #expect(Self.why(asked) == "Sam asked you")
         #expect(asked?.since == t(20))
         #expect(Self.why(Self.reading(StageFacts(role: .sentToYou, asksYou: "Priya sent it in Teams"))) == "Priya sent it in Teams")
-        // Not a draft, nor one you approved, nor one sent to you that no longer needs you.
+        // Not a draft, nor one you declined to review, nor one sent to you that no longer needs you.
         #expect(Self.reading(StageFacts(role: .reviewer, state: .draft, asksYou: "Sam asked you")) == nil)
         #expect(Self.reading(StageFacts(role: .reviewer)) == nil)
         #expect(Self.reading(StageFacts(role: .sentToYou)) == nil)
-        // One you asked for changes waits for its author.
+        // One you asked for changes waits for its author, gray, as it's no work of yours in progress.
         let changes = Self.reading(StageFacts(role: .reviewer, youWantChanges: "Waiting for Sam's changes"))
         #expect(changes?.stage == .inProgress)
         #expect(Self.why(changes) == "Waiting for Sam's changes")
+        #expect(changes?.isYours == false)
+        #expect(changes?.waitsForItsAuthor == true && changes?.youApprovedIt == false)
+        // So does one set in progress; never yours.
+        let set = Self.reading(StageFacts(role: .reviewer, asksYou: "Sam asked you"), marks: [StageMark(stage: .inProgress, at: t(100))])
+        #expect(set?.stage == .inProgress && set?.waitsForItsAuthor == true)
+        let yours = Self.reading(StageFacts(role: .author), marks: [StageMark(stage: .inProgress, at: t(100))])
+        #expect(yours?.stage == .inProgress && yours?.isYours == true && yours?.waitsForItsAuthor == false)
+    }
+
+    /// Someone else's you approved, with or without suggestions, stays in Approved, faded, until it merges, as it needs
+    /// nothing more of you; it's yours to review again once it asks you, as new commits or a chat do, and a mark of Finished
+    /// My Review still takes it off your board. Yours in Approved isn't faded.
+    @Test func someoneElsesYouApprovedStaysInApprovedUntilItMergesOrAsksYouAgain() {
+        let approved = Self.reading(StageFacts(role: .reviewer, since: t(20), youApproved: true))
+        #expect(approved?.stage == .approved)
+        #expect(approved?.isOnBoard == true)
+        #expect(approved?.since == t(20))
+        #expect(Self.why(approved) == "You approved it")
+        #expect(approved?.isYours == false)
+        #expect(approved?.youApprovedIt == true && approved?.waitsForItsAuthor == false)
+        #expect(approved?.fixRank == nil)
+
+        let again = Self.reading(StageFacts(role: .reviewer, asksYou: "New commits by Sam", youApproved: true))
+        #expect(again?.stage == .yourReview)
+        #expect(Self.why(again) == "New commits by Sam")
+        #expect(again?.youApprovedIt == false)
+        #expect(Self.reading(StageFacts(role: .reviewer, state: .merged, youApproved: true))?.stage == .merged)
+        #expect(Self.reading(StageFacts(role: .reviewer, state: .closed, youApproved: true)) == nil)
+
+        let mark = StageMark(stage: .teammateReview, at: t(100), votes: "10", commit: "a1b2c3d")
+        let finished = Self.reading(StageFacts(role: .reviewer, votes: "10", commit: "a1b2c3d", youApproved: true), marks: [mark])
+        #expect(finished?.stage == .teammateReview)
+        #expect(finished?.isOnBoard == false)
+
+        let yours = Self.reading(StageFacts(role: .author, isApproved: true, approvedBy: "Maria", othersVoted: true))
+        #expect(yours?.stage == .approved && yours?.youApprovedIt == false)
     }
 
     @Test func yoursIsYourReviewOnceItsSessionFinishedAndNobodyElseVoted() {
@@ -525,7 +561,9 @@ import Testing
         let waiting = StageFacts(role: .reviewer, youWantChanges: "Waiting for Sam's changes", votes: "-5", commit: "a1b2c3d")
         #expect(!StageRules.stands(mark, facts: waiting, sessions: []))
         #expect(Self.why(Self.reading(waiting, marks: [mark])) == "Waiting for Sam's changes")
-        #expect(Self.reading(StageFacts(role: .reviewer, votes: "10", commit: "a1b2c3d"), marks: [mark]) == nil)
+        let approving = Self.reading(StageFacts(role: .reviewer, votes: "10", commit: "a1b2c3d", youApproved: true), marks: [mark])
+        #expect(approving?.stage == .approved)
+        #expect(Self.why(approving) == "You approved it")
     }
 
     @Test func aSetYourReviewStandsUntilItsChanged() {

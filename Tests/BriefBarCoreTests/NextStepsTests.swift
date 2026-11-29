@@ -20,6 +20,15 @@ import Testing
         StageReading(stage: stage, why: why, since: seconds.map(t), mark: mark, isOnBoard: isOnBoard)
     }
 
+    /// Someone else's pull request's stage, as one you review, or someone sent you, has.
+    static func theirs(
+        _ stage: PullRequestStage, _ why: StageWhy, at seconds: TimeInterval? = nil, isOnBoard: Bool = true
+    ) -> StageReading {
+        var theirs = reading(stage, why, at: seconds, isOnBoard: isOnBoard)
+        theirs.isYours = false
+        return theirs
+    }
+
     /// A pull request's step in its mission: where it stands, its place in its order (nil for one that merges any time, or in
     /// a group with no order), what its order puts before it, and what it's stacked on.
     static func step(
@@ -620,6 +629,83 @@ import Testing
         }
     }
 
+    // MARK: The Reviews lane
+
+    /// Someone else's pull requests in none of your missions, which you review or someone sent you, are in the Reviews lane,
+    /// first, above the missions' lanes, whatever their stages; yours in no mission are last, as before. Someone else's in
+    /// one of your missions stays in its mission's lane. With every card in one lane, that lane has them all; and where none
+    /// of others' is outside your missions, there's no Reviews lane.
+    @Test func othersInNoMissionOfYoursAreInTheReviewsLaneFirstAndOthersInOneInItsLane() {
+        let payments = Self.mission([Self.step(4101, .next), Self.step(4102)])
+        let stages: [Int: StageReading] = [
+            4101: Self.reading(.inProgress, .draft, at: 1),
+            // Jordan's, in your mission.
+            4102: Self.theirs(.yourReview, .asked("Jordan asked you"), at: 1),
+            4200: Self.reading(.teammateReview, .waitingFor("Waiting on Priya"), at: 1),
+            4300: Self.theirs(.yourReview, .asked("Alex asked you"), at: 1),
+            4301: Self.theirs(.inProgress, .authorChanges("Waiting for Sam's changes"), at: 1),
+            4302: Self.theirs(.approved, .youApproved, at: 1),
+        ]
+        let board = Self.board(stages, missions: [payments])
+        #expect(board.lanes.map(\.kind) == [.reviews, .mission(payments.key), .notInAMission])
+        #expect(board.lanes.map { $0.cards.map(\.ref.shortOrderLabel) } == [["!4301", "!4300", "!4302"], ["!4101", "!4102"], ["!4200"]])
+        #expect(board.counts == [.inProgress: 2, .yourReview: 2, .teammateReview: 1, .approved: 1])
+        #expect(board.refs.count == 6)
+        #expect(board.upNext.slots.first { $0.kind == .yourReview }.map { Set($0.cards.map(\.ref.shortOrderLabel)) } == ["!4102", "!4300"])
+
+        let one = Self.board(stages, missions: [payments], lanes: .none)
+        #expect(one.lanes.map(\.kind) == [.all])
+        #expect(one.lanes[0].cards.count == 6)
+
+        let none = Self.board(stages.filter { $0.key < 4300 }, missions: [payments])
+        #expect(none.lanes.map(\.kind) == [.mission(payments.key), .notInAMission])
+    }
+
+    /// Someone else's you approved needs nothing more of you: in Approved, it never wears Next, which the first of yours
+    /// there does, though it waited longer; with none of yours there, nothing does.
+    @Test func someoneElsesYouApprovedNeverWearsNext() throws {
+        let approved: [Int: StageReading] = [
+            4101: Self.theirs(.approved, .youApproved, at: 0),
+            4102: Self.reading(.approved, .approvedBy("Maria"), at: 5),
+            4103: Self.reading(.approved, .approvedBy("Maria"), at: 9),
+        ]
+        #expect(Self.column(.approved, approved) == ["!4101", "!4102", "!4103"])
+        #expect(Self.board(approved).nextInColumn[.approved] == Self.pr(4102))
+        #expect(Self.board([4101: try #require(approved[4101])]).nextInColumn[.approved] == nil)
+    }
+
+    /// The Reviews lane folds while nothing in it needs you, as all it holds waits for its authors, you approved it, or it
+    /// merged: to the line that counts them, those waiting for their authors by author first, then the rest by stage, in
+    /// the columns' order. Once someone asks you to review one, it needs you, and the lane opens. No other lane folds so.
+    @Test func theReviewsLaneFoldsToItsCountsWhileNothingInItNeedsYou() throws {
+        var stages: [Int: StageReading] = [
+            4301: Self.theirs(.inProgress, .authorChanges("Waiting for Sam's changes"), at: 1),
+            4302: Self.theirs(.inProgress, .authorChanges("Waiting for Sam's changes"), at: 2),
+            4303: Self.theirs(.approved, .youApproved, at: 3),
+        ]
+        let authors = [Self.pr(4301): "Sam", Self.pr(4302): "Sam", Self.pr(4303): "Chen", Self.pr(4304): "Chen"]
+        let author = { (ref: ItemRef) in authors[ref] }
+        let quiet = try #require(Self.board(stages).lanes.first)
+        #expect(quiet.kind == .reviews && quiet.isQuietReviews)
+        #expect(BoardText.reviewsFolded(quiet, author: author) == "2 waiting for Sam · 1 approved")
+
+        // One you set in progress waits for its author too; one whose author BriefBar doesn't know counts by its stage.
+        stages[4304] = Self.theirs(.inProgress, .set, at: 4)
+        stages[4305] = Self.theirs(.inProgress, .authorChanges("Waiting for changes"), at: 5)
+        stages[4306] = Self.theirs(.merged, .merged, at: 6)
+        let more = try #require(Self.board(stages).lanes.first)
+        #expect(more.isQuietReviews)
+        #expect(BoardText.reviewsFolded(more, author: author)
+            == "2 waiting for Sam · 1 waiting for Chen · 1 in progress · 1 approved · 1 merged")
+
+        stages[4307] = Self.theirs(.yourReview, .asked("Alex asked you"), at: 7)
+        let asked = try #require(Self.board(stages).lanes.first)
+        #expect(asked.kind == .reviews && !asked.isQuietReviews)
+
+        let yours = try #require(Self.board([4101: Self.reading(.approved, .approvedBy("Maria"))]).lanes.first)
+        #expect(yours.kind == .notInAMission && !yours.isQuietReviews)
+    }
+
     // MARK: The one you choose
 
     /// What needs you to fix: a session that asks you, a failed build and changes wanted, which come in that order; and a
@@ -1205,6 +1291,41 @@ import Testing
         #expect(one.first.map { empty.undoRefs(of: $0, missions: [], changed: Self.pr(4088)) } == [Self.pr(4088)])
     }
 
+    /// Someone else's in no mission of yours that left the board, as you finished reviewing it, or that has no stage, as it
+    /// asks nothing of you, keeps the Reviews lane, first, for its Undo, though it was the only card there; never the lane
+    /// of yours in no mission, which keeps yours. With every card in one lane, that lane keeps it.
+    @Test func someoneElsesThatLeftTheBoardKeepsTheReviewsLaneForItsUndo() {
+        let payments = Self.mission([Self.step(4201, .next)])
+        let stages = Self.refs([
+            4201: Self.reading(.inProgress, .draft),
+            4088: Self.theirs(.teammateReview, .finishedReview, isOnBoard: false),
+        ])
+        let board = PullRequestBoard.make(stages: stages, missions: [payments], kinds: Self.kinds, theirs: [Self.pr(4090)])
+        #expect(board.lanes.map(\.kind) == [.mission(payments.key)])
+        for changed in [Self.pr(4088), Self.pr(4090)] {
+            let kept = board.lanes(keepingUndoOf: changed, missions: [payments])
+            #expect(kept.map(\.kind) == [.reviews, .mission(payments.key)])
+            #expect(kept.first.map { board.undoRefs(of: $0, missions: [payments], changed: changed) } == [changed])
+            #expect(board.shownLanes(hiding: [], undoOf: changed, missions: [payments]).map(\.kind) == [.reviews, .mission(payments.key)])
+        }
+        // Yours keeps the lane of those in no mission.
+        #expect(board.lanes(keepingUndoOf: Self.pr(4089), missions: [payments]).map(\.kind) == [.mission(payments.key), .notInAMission])
+
+        // Where both lanes have cards, the Reviews lane keeps it beside its own, and the other doesn't.
+        var more = stages
+        more[Self.pr(4087)] = Self.theirs(.yourReview, .asked("Sam asked you"))
+        more[Self.pr(4086)] = Self.reading(.inProgress, .draft)
+        let both = PullRequestBoard.make(stages: more, missions: [payments], kinds: Self.kinds)
+        #expect(both.lanes.map(\.kind) == [.reviews, .mission(payments.key), .notInAMission])
+        #expect(both.lanes(keepingUndoOf: Self.pr(4088), missions: [payments]) == both.lanes)
+        #expect(both.undoRefs(of: both.lanes[0], missions: [payments], changed: Self.pr(4088)) == [Self.pr(4087), Self.pr(4088)])
+        #expect(both.undoRefs(of: both.lanes[2], missions: [payments], changed: Self.pr(4088)) == [Self.pr(4086)])
+
+        let one = PullRequestBoard.make(stages: stages, missions: [payments], kinds: Self.kinds, lanes: .none)
+        #expect(one.lanes(keepingUndoOf: Self.pr(4088), missions: [payments]).map(\.kind) == [.all])
+        #expect(one.undoRefs(of: one.lanes[0], missions: [payments], changed: Self.pr(4088)) == [Self.pr(4201), Self.pr(4088)])
+    }
+
     @Test func onlyAChangeThatLeftThePagesBoardWithNoLaneGetsOne() {
         let board = Self.board([4101: Self.reading(.inProgress, .draft)])
         // On the board: its own lane shows it.
@@ -1481,6 +1602,11 @@ import Testing
         #expect([draft, setByYou].allSatisfy { $0.isYourMove && !$0.needsYou })
         #expect(draftFailing.isYourMove)
         #expect([setBySession, writing, draftAtWork, setByYouAsking].allSatisfy { !$0.isYourMove })
+        // Someone else's there waits for its author, whether you asked for changes or set it there yourself: neither.
+        var theirsSetByYou = setByYou
+        theirsSetByYou.reading.isYours = false
+        let waitingForChanges = BoardCard(ref: Self.pr(4092), reading: Self.theirs(.inProgress, .authorChanges("Waiting for Sam's changes")))
+        #expect([theirsSetByYou, waitingForChanges].allSatisfy { !$0.isYourMove && !$0.needsYou })
 
         // Each once, whatever lanes show it.
         let first = Self.mission([Self.step(4101), Self.step(4102)])
