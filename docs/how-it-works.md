@@ -3441,7 +3441,8 @@ as you turn it on, in Settings › Pull Requests, it says what it reads.
 - They're searched for pull requests' titles too, as Azure DevOps titles a pull request's page,
   "Pull request 4217: Retry uploads with backoff": "pull request", its number and a colon, in any case
   (`PullRequestLink.titles`). That's all that Teams' notification has of a link pasted with its page's
-  title. A number the same notification also links counts once, as the link. A title doesn't say which
+  title. A number the same notification also links counts once, as the link, and so does one it linked
+  before its app put another message in its place: that link stays as it was. A title doesn't say which
   organization, project or repository the pull request is in, so it counts as a link to that number in
   the organization you watch, only while **Organizations** has just one (`PullRequestMention`), and is
   read there by its number, as a link is; with several, or none, it isn't listed.
@@ -3457,7 +3458,8 @@ as you turn it on, in Settings › Pull Requests, it says what it reads.
   meanwhile. Messages are asked about one at a time, in the order they came, and each only once,
   however many pull requests it names (`ReviewRequestChecker`); one whose notification goes, or whose
   pull requests can't be listed any more, before its turn isn't asked about. The answers are kept in
-  memory, until you choose another model, turn the setting off or quit, and then each message of the
+  memory, each with a fingerprint of its message (a SHA-256 digest), never the message, until you
+  choose another model, turn the setting off or quit, and then each message of the
   past week that Notification Center still has is asked about again. Links are never checked, and with
   **Off**, every title is listed.
 - Through Copilot, `CopilotSummarizer` runs the CLI as it does for a summary, with no tools, in the same

@@ -94,6 +94,33 @@ import Testing
         #expect(asked == [both, replaced.text].map(ReviewRequestCheck.prompt(for:)))
     }
 
+    /// Once a message's notification has gone, its answer is kept by a fingerprint of the message, in either Unicode form,
+    /// as Swift compares text: never the message.
+    @Test func keepsNoMessageOnceItsNotificationHasGone() async {
+        let checker = ReviewRequestChecker()
+        checker.onDeviceUnavailable = { nil }
+        let message = mention(12, "Sam Rivera: could you review Pull request 12: Retry the caf\u{E9}'s uploads with backoff")
+        checker.askOnDevice = { _, _ in .success("Yes") }
+        var told = 0
+        checker.checked = { _, _ in told += 1 }
+
+        checker.check([message], with: appleIntelligence)
+        await waitUntil { told == 1 }
+        checker.check([], with: appleIntelligence)
+        #expect(checker.verdict(for: message, model: appleIntelligence) == .asks)
+        var decomposed = message
+        decomposed.text = message.text.decomposedStringWithCanonicalMapping
+        #expect(checker.verdict(for: decomposed, model: appleIntelligence) == .asks)
+        #expect(!texts(in: checker).contains { $0.contains(message.text) })
+    }
+
+    /// Every string the value holds, however deep.
+    private func texts(in value: Any, depth: Int = 0) -> [String] {
+        if let text = value as? String { return [text] }
+        guard depth < 10 else { return [] }
+        return Mirror(reflecting: value).children.flatMap { texts(in: $0.value, depth: depth + 1) }
+    }
+
     /// A message waiting its turn that isn't among those to check any more, as its notification went, isn't asked about;
     /// the one being asked about is answered all the same.
     @Test func aMessageNoLongerGivenIsntAskedAbout() async {

@@ -212,4 +212,38 @@ import Testing
         #expect(answers.count == 1)
         #expect(settings.chatLinks.keys == [PRKey("contoso", 7)])
     }
+
+    /// A pull request a notification linked stays that link once its app puts a message there that names it only by its
+    /// title: the message isn't asked about, and the link is neither left out nor changed, whatever the check or the
+    /// organizations you watch.
+    @Test func aLinkStaysWhenItsNotificationNamesItByItsTitleInstead() async {
+        let settings = settings(enabled: true, organizations: ["contoso"])
+        let linked = ChatLink(
+            link: PullRequestLink(organization: "contoso", project: "Shop", repository: "web", number: titled.number),
+            app: titled.app, sender: titled.sender, sentAt: titled.sentAt.addingTimeInterval(-60),
+            notificationKey: titled.notificationKey
+        )
+        settings.addChatLinks([linked])
+        let store = store(settings, reading: StandIn(mentions: [titled]))
+        var asked = 0
+        store.reviewChecker.askOnDevice = { _, _ in
+            asked += 1
+            return .success("No")
+        }
+        store.updateChatMonitor()
+        await waitUntil { settings.chatLinks.links.count == 2 }
+        // Time for the message to be asked about, and for its answer to count, if they would.
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(settings.chatLinks.links.contains(linked))
+        #expect(asked == 0)
+
+        settings.chatLinkCheck = AppSettings.noChatLinkCheck
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(settings.chatLinks.links.contains(linked))
+
+        settings.organizations = ["contoso", "fabrikam"]
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(settings.chatLinks.links.contains(linked))
+        #expect(asked == 0)
+    }
 }

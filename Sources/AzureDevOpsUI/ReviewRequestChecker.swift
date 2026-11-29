@@ -2,14 +2,16 @@ import AzureDevOpsCore
 import BriefBarCore
 import BriefBarUI
 import CopilotTasks
+import CryptoKit
 import Foundation
 
 /// Asks the model you chose (`AppSettings.chatLinkCheck`) whether each message that names pull requests only by their
 /// pages' titles asks you to review one (`ReviewRequestCheck`), one message at a time, however many it names: Apple
 /// Intelligence, on this Mac, or a model through Copilot, which gets that one message's text from the Copilot CLI, with no
 /// tools at all, one premium request each. When Apple Intelligence can't run, the message isn't checked, and its pull
-/// requests are listed: it never goes to Copilot instead. Each answer is kept in memory only, so a message is asked about
-/// once, whatever the answer, until the model changes, chat links go off or BriefBar quits.
+/// requests are listed: it never goes to Copilot instead. Each answer is kept in memory only, by a fingerprint of its
+/// message rather than the message, so a message is asked about once, whatever the answer, until the model changes, chat
+/// links go off or BriefBar quits.
 @MainActor
 final class ReviewRequestChecker {
     typealias Verdict = ReviewRequestCheck.Verdict
@@ -29,20 +31,22 @@ final class ReviewRequestChecker {
     /// Told each answer as it comes, with the message it's about, by one of the pull requests it names.
     var checked: (@MainActor (PullRequestMention, Verdict) -> Void)?
 
-    /// A message, by its notification, when it came and what it says, as an app can put another message in its
-    /// notification's place; and the model asked about it. One answer, for every pull request the message names.
+    /// A message, by its notification, when it came and a fingerprint of what it says, as an app can put another message
+    /// in its notification's place; and the model asked about it. One answer, for every pull request the message names,
+    /// kept with this once the message has gone with its notification.
     private struct Asked: Hashable {
         var app: String
         var notificationKey: String
         var sentAt: Date
-        var text: String
+        var digest: SHA256.Digest
         var model: String
 
         init(_ mention: PullRequestMention, _ model: String) {
             app = mention.app
             notificationKey = mention.notificationKey
             sentAt = mention.sentAt
-            text = mention.text
+            // In either Unicode form, as Swift compares text.
+            digest = SHA256.hash(data: Data(mention.text.precomposedStringWithCanonicalMapping.utf8))
             self.model = model
         }
     }

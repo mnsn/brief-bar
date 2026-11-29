@@ -397,8 +397,9 @@ final class PRStore: ObservableObject {
     /// once the model you chose for it (`AppSettings.chatLinkCheck`) didn't say that its message doesn't ask you to review
     /// it, asking it about those it hasn't. One it says no about goes, and so does one in an organization you no longer
     /// watch, or no longer alone, even once its notification has; one it's still asking about stays as it is, listed if it
-    /// was, while a message waiting to be asked about that can't be listed now isn't asked about. Returns whether the
-    /// links changed.
+    /// was, while a message waiting to be asked about that can't be listed now isn't asked about. A number its
+    /// notification linked before the app put the message in its place stays that link, whatever the message says.
+    /// Returns whether the links changed.
     @discardableResult
     private func updateTitleLinks(adding links: [ChatLink] = []) -> Bool {
         guard settings.chatLinksEnabled else { return false }
@@ -410,6 +411,8 @@ final class PRStore: ObservableObject {
         var unchecked: [PullRequestMention] = []
         // Only messages as recent as those the list shows: older ones aren't asked about.
         for mention in chatMentions where now.timeIntervalSince(mention.sentAt) <= settings.classifierOptions.keepChatLinksFor {
+            // Counts once, as the link, which stays as it was: the message isn't asked about.
+            if settings.chatLinks.links.contains(where: { !$0.link.isByTitle && Self.isLink($0, to: mention) }) { continue }
             let link = organization.map(mention.link(in:))
             dropped.formUnion(settings.chatLinks.links.filter { Self.isLink($0, to: mention) && $0.id != link?.id }.map(\.id))
             guard let link else { continue }
@@ -435,7 +438,8 @@ final class PRStore: ObservableObject {
         return removed || added
     }
 
-    /// Whether the link is the pull request the message names by its title, in any organization: none of its links is,
+    /// Whether the link is from the message's notification, to the number it names by its title, in any organization:
+    /// listed by that title, or linked before the app put the message in its place. None of the message's own links is,
     /// since a number it links isn't taken for a title too.
     private static func isLink(_ link: ChatLink, to mention: PullRequestMention) -> Bool {
         link.app == mention.app && link.notificationKey == mention.notificationKey && link.link.number == mention.number
