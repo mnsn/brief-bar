@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.29.1 - 2026-11-29
+
+- **See whose pull request it is.** One that isn't yours, a review or one someone sent you, shows its author wherever it
+  shows with yours: their initials, on a circle of a color that's always theirs, and their first name, or their GitHub
+  login. It's at the end of its row's title line, in the menu bar, in the widgets and on the Pull Requests pages, Azure
+  DevOps' and GitHub's; beside its number on its card on the Board and on the Maps, where a narrow card or node shows
+  only the circle; and before its mission in Up Next. Point at the circle for their whole name, which VoiceOver says
+  too. Yours look as they did.
+- **Pull requests sent in chats by their title.** With **Pull Requests Sent in Chats** on, a pull request's title as
+  Azure DevOps shows it, "Pull request 123: Retry with backoff", counts as a link to it, since a link pasted into Teams
+  may leave only that in its notification. A title doesn't say which organization the pull request is in, so it's
+  listed only while **Organizations** has just one. And as a title is easily mentioned in passing, **Check Titles**
+  first asks a model whether the message asks you to review it, and leaves the pull request out only when it says no:
+  **Apple Intelligence**, on your Mac, by default, which lists titles without asking where it can't run; a model
+  through GitHub Copilot, which gets the message, one premium request for each, and for each again after BriefBar
+  restarts; or **Off**, which lists every title. Links are listed without asking, as before. BriefBar keeps the
+  messages that name a pull request by its title alone in memory only, and `--chats` lists the titles too.
+- **Teammates' pull requests get a Reviews lane.** Those in none of your missions, that you review or someone sent you,
+  were in **Not in a mission**, with yours. Now they're in a **Reviews** lane of their own, first on the Board, on My
+  Work and on the Pull Requests page, and in a band of their own on the Maps; a teammate's in one of your missions stays
+  in its lane, its card saying whose it is. While none of them needs you, the lane folds to a line that counts them,
+  such as **2 waiting for Sam · 1 approved**: click it to show them, and it opens by itself once one needs you again.
+- **A teammate's pull request that waits for its author is gray.** Once you want changes on it, it's still in **In
+  progress**, saying **Waiting for Sam's changes**, but gray, as Waits is, wherever its stage shows, rather than In
+  progress's color, as it waits for its author, not for you.
+- **One you approved stays until it merges.** A teammate's pull request you approved left the Board and My Work's Map.
+  Now it stays in **Approved**, saying **You approved it**, its card and its node faded, with Approved's seal, never
+  marked **Next**, until it merges or something new needs you there, such as new commits.
+- **After this update, Azure DevOps asks you once to look at what it reads, and waits until you have.** With Pull
+  Requests Sent in Chats on, Azure DevOps reads pull requests' titles in notifications too, keeps the messages that name
+  one only by its title in memory, and sends them to GitHub Copilot only when you choose a Copilot model for its Check
+  Titles.
+
 ## 0.29.0 - 2026-11-25
 
 - **Choose how high My Work's Map shows parents.** **Parents**, at the top of the Map, is now a menu: **Stories**, as it

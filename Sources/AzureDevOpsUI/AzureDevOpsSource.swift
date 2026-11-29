@@ -149,7 +149,11 @@ package final class AzureDevOpsSource: BriefBarSource {
     /// up their chains, 200 at most, each with what it is, who has it and its own parent, one more request for every
     /// 200 of them BriefBar hasn't read already, a level of them at a time, then every quarter of an hour. Whether the
     /// Map shows parents is kept in its preferences. None of it goes to Azure DevOps.
-    nonisolated package static let descriptionVersion = 38
+    /// 39: with Pull Requests Sent in Chats, pull requests' titles in notifications too, "Pull request 123: …", and the
+    /// messages that name a pull request only by its title, kept in memory only; and, with a Copilot model chosen for
+    /// its Check Titles, each of those messages sent to GitHub Copilot, one premium request each, in a session the
+    /// Copilot CLI keeps.
+    nonisolated package static let descriptionVersion = 39
 
     package let id = SourceID.azureDevOps
     package let name = "Azure DevOps"
