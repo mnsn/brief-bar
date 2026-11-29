@@ -280,15 +280,17 @@ import Testing
         return order
     }
 
-    /// A review Sam asks you for.
+    /// Sam's pull request: a review Sam asks you for, or one you approved.
     private static let review = ItemRef.pullRequest(organization: "contoso", number: 4088)
 
     /// Pull Request Order, on, told of one pull request of yours, a draft, In progress, and of a review Sam asks you for, in
-    /// Your review.
-    private static func withAReview() -> PullRequestOrder {
+    /// Your review, or of Sam's that you approved, in Approved, which needs you no more.
+    private static func withAReview(youApproved: Bool = false) -> PullRequestOrder {
         let defaults = MemoryDefaults()
         defaults.set(true, forKey: PullRequestOrderSetting.defaultsKey)
         let order = PullRequestOrder(defaults: defaults, isDemo: false, now: { Date(timeIntervalSince1970: 1_792_000_000) })
+        let sams = youApproved
+            ? StageFacts(role: .reviewer, votes: "10", youApproved: true) : StageFacts(role: .reviewer, asksYou: "Sam asked you")
         order.publish(
             .azureDevOps,
             pullRequests: [(ref, "robin/totals", "robin"), (review, "sam/coupons", "sam")].map { ref, branch, author in
@@ -297,7 +299,7 @@ import Testing
                     createdAt: Date(timeIntervalSince1970: 1_791_000_000)
                 )
             },
-            stages: [ref: StageFacts(role: .author, state: .draft), review: StageFacts(role: .reviewer, asksYou: "Sam asked you")],
+            stages: [ref: StageFacts(role: .author, state: .draft), review: sams],
             account: "robin@contoso.com"
         )
         return order
@@ -1763,6 +1765,33 @@ import Testing
             try await Self.pressUntil("Return on the resolved work's card, which Tab reached next") {
                 Self.press(.return, in: window)
                 return details.shown == resolved
+            }
+        }
+    }
+
+    /// The Reviews lane folds to its line of counts while nothing in it needs you, as Sam's pull request that you approved
+    /// doesn't: Tab reaches the line as it does a card, with the Mac's keyboard navigation off too, and Return there shows
+    /// the lane, where Tab goes on to Sam's pull request.
+    @Test(.enabled(if: UserDefaults.standard.integer(forKey: "AppleKeyboardUIMode") & 2 == 0))
+    func tabReachesWhatTheReviewsLaneFolds() async throws {
+        let order = Self.withAReview(youApproved: true)
+        #expect(order.stage(of: Self.review)?.stage == .approved)
+        let details = Details()
+        try await Self.showing(order, details: details) { window, _, drawn in
+            #expect(!drawn.isDrawn(Self.review), "The quiet Reviews lane showed Sam's pull request")
+            // Tab goes to the Reviews lane's line first, above the draft's lane, and Return there shows the lane...
+            window.selectNextKeyView(nil)
+            try await Self.pressUntil("Return on the Reviews lane's line, which Tab reached") {
+                if drawn.isDrawn(Self.review) { return true }
+                Self.press(.return, in: window)
+                return drawn.isDrawn(Self.review)
+            }
+            #expect(details.shown == nil, "Tab went to the draft's card")
+            // ...then to Sam's pull request in Approved, whose Return shows its details.
+            window.selectNextKeyView(nil)
+            try await Self.pressUntil("Return on Sam's pull request, which Tab reached next") {
+                Self.press(.return, in: window)
+                return details.shown == Self.review
             }
         }
     }
