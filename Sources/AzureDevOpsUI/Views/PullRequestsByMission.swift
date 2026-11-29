@@ -396,7 +396,8 @@ extension PullRequestsByMission {
     /// split Apple Intelligence suggests for it, wide, narrow and at 150%, in the List and on the Board; the Board with
     /// Lanes: None, and at about a window's size, for the README, down to its first mission; and By Status, Up Next above
     /// it, with the order's capsules on the rows, also narrow and with text at 150%, where Up Next's slots wrap. And the
-    /// line at By Mission's foot while Show Links is off.
+    /// line at By Mission's foot while Show Links is off, and the Board with its Reviews lane folded, as once you
+    /// finished reviewing those in it that ask you.
     @MainActor
     static func renderings(
         store: PRStore, services: AppServices, environment: (AnyView) -> AnyView
@@ -432,9 +433,10 @@ extension PullRequestsByMission {
             .background(WindowBackdrop())
             .environment(\.isRendering, true)
         let foot = (name: "pull-requests-by-mission-show-links-off", view: environment(AnyView(showLinksOff)))
-        return [foot] + shown.map { name, order, view, lanes, scale, size in
-            let page = PullRequestsPage(order: order, view: view, lanes: lanes)
-                .environment(\.panelStyle, .page)
+        func rendering(
+            _ name: String, _ page: PullRequestsPage, scale: CGFloat?, size: CGSize
+        ) -> (name: String, view: AnyView) {
+            let page = page.environment(\.panelStyle, .page)
             let scaled: AnyView = if let scale {
                 AnyView(page.environment(\.textScale, scale))
             } else {
@@ -446,5 +448,15 @@ extension PullRequestsByMission {
                 .environment(\.isRendering, true)
             return (name: name, view: environment(AnyView(framed)))
         }
+        let asking = ordering.board(kinds: kinds, lanes: .missions).lanes
+            .filter { $0.kind == .reviews }.flatMap(\.cards).filter(\.needsYou).map(\.ref)
+        let folded = rendering(
+            "pull-requests-board-reviews-folded",
+            PullRequestsPage(order: .byMission, view: .board, lanes: .missions, reviewed: Set(asking)),
+            scale: nil, size: CGSize(width: 1_200, height: 1_250)
+        )
+        return [foot] + shown.map { name, order, view, lanes, scale, size in
+            rendering(name, PullRequestsPage(order: order, view: view, lanes: lanes), scale: scale, size: size)
+        } + (asking.isEmpty ? [] : [folded])
     }
 }

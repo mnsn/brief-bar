@@ -13,6 +13,8 @@ struct PullRequestsPage: View {
     var view: OrderView? = nil
     /// The Board's lanes, for pictures; nil for those you chose.
     var lanes: BoardLanes? = nil
+    /// Others' pull requests the Board leaves off, for pictures, as once you finished reviewing them.
+    var reviewed: Set<ItemRef> = []
 
     @EnvironmentObject private var store: PRStore
     @EnvironmentObject private var settings: AppSettings
@@ -82,7 +84,10 @@ struct PullRequestsPage: View {
     /// or, on the Board, as you chose its lanes. Nil while Pull Request Order is off.
     private var board: PullRequestBoard? {
         guard ordering.isOn else { return nil }
-        return ordering.board(kinds: PullRequestsByMission.kinds, lanes: showsBoard ? lanes ?? ordering.lanes : .missions)
+        return ordering.board(
+            kinds: PullRequestsByMission.kinds, lanes: showsBoard ? lanes ?? ordering.lanes : .missions,
+            reviewed: reviewed
+        )
     }
 
     private var list: some View {
