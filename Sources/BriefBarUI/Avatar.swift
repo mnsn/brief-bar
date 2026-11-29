@@ -47,16 +47,18 @@ package struct Avatar: View {
         .accessibilityLabel(name ?? "Unassigned")
     }
 
-    /// "SR" for "Sam Rivera" and "Rivera, Sam"; parts that aren't words, such as "(Contractor)", don't count.
+    /// "SR" for "Sam Rivera" and "Rivera, Sam"; parts that aren't words, such as "(Contractor)", don't count. A name
+    /// with no words, such as the GitHub login "123dev", counts its parts that start with a digit: "1".
     package static func initials(_ name: String) -> String {
-        var words: [Substring]
+        let parts: [Substring]
         if let comma = name.firstIndex(of: ",") {
-            words = name[name.index(after: comma)...].split(separator: " ") + name[..<comma].split(separator: " ")
+            parts = name[name.index(after: comma)...].split(separator: " ") + name[..<comma].split(separator: " ")
         } else {
-            words = name.split(separator: " ")
+            parts = name.split(separator: " ")
         }
-        words = words.filter { $0.first?.isLetter == true }
-        let letters = [words.first, words.count > 1 ? words.last : nil].compactMap { $0?.first }
+        let words = parts.filter { $0.first?.isLetter == true }
+        let counted = words.isEmpty ? parts.filter { $0.first?.isNumber == true } : words
+        let letters = [counted.first, counted.count > 1 ? counted.last : nil].compactMap { $0?.first }
         return String(letters).uppercased()
     }
 
