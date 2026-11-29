@@ -121,7 +121,7 @@ final class PRStore: ObservableObject {
     /// Set when you turn the feature on, so the Full Disk Access window opens if access is missing.
     private var setUpChatAccessWhenNeeded = false
     /// The pull requests the notifications name only by their page's title, as Notification Center last had them, with
-    /// what each message says: in memory only, for the check (`updateTitleLinks`).
+    /// what each message says: in memory only, for the check (`updateTitleLinks`), and none while it can't be read.
     private var chatMentions: [PullRequestMention] = []
     /// Asks whether each of those messages asks you to review its pull request.
     let reviewChecker = ReviewRequestChecker()
@@ -386,8 +386,13 @@ final class PRStore: ObservableObject {
             if updateTitleLinks(adding: snapshot.links) {
                 Log.app.info("Pull request links in chats: \(self.settings.chatLinks.links.count, privacy: .private)")
             }
-        } else if setUpChatAccessWhenNeeded {
-            showChatAccessSetup?()
+        } else {
+            // Nothing tells now whether Notification Center still has their messages: none is kept, or asked about.
+            if !chatMentions.isEmpty {
+                chatMentions = []
+                updateTitleLinks()
+            }
+            if setUpChatAccessWhenNeeded { showChatAccessSetup?() }
         }
         setUpChatAccessWhenNeeded = false
     }

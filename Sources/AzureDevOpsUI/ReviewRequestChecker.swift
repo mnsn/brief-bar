@@ -65,8 +65,8 @@ final class ReviewRequestChecker {
 
     /// Asks `model` about each of these messages it hasn't answered about yet, once however many pull requests it names,
     /// after those already waiting, and says each answer (`checked`). They're all it's to ask about: one waiting that
-    /// isn't among them any more isn't asked about, as its notification went or its pull requests can't be listed now,
-    /// while the one it's asking about is answered all the same.
+    /// isn't among them any more isn't asked about, as its notification went, Notification Center can't be read now
+    /// or its pull requests can't be listed now, while the one it's asking about is answered all the same.
     func check(_ mentions: [PullRequestMention], with model: String) {
         let given = Set(mentions.map { Asked($0, model) })
         waiting.removeAll { !given.contains(Asked($0.mention, $0.model)) }

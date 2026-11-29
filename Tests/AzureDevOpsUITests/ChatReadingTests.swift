@@ -1,6 +1,7 @@
 import AzureDevOpsCore
 import BriefBarUI
 import Foundation
+import Synchronization
 import Testing
 @testable import AzureDevOpsUI
 
@@ -9,11 +10,21 @@ import Testing
 /// feature on. A stand-in replaces Notification Center here.
 @MainActor
 @Suite struct ChatReadingTests {
+    /// Whether Notification Center may be read, as the stand-in's reads find it from then on.
+    private final class Access: Sendable {
+        private let granted = Mutex(true)
+        var isGranted: Bool {
+            get { granted.withLock { $0 } }
+            set { granted.withLock { $0 = newValue } }
+        }
+    }
+
     /// Notification Center as a stand-in, holding one link Dana sent, any other links, and any pull requests messages name
     /// only by their titles, which notes how often it's watched.
     @MainActor
     private final class StandIn {
         private(set) var watched = 0
+        let access = Access()
         let link = ChatLink(
             link: PullRequestLink(organization: "contoso", project: "Shop", repository: "web", number: 7),
             app: "com.microsoft.teams2", sender: "Dana Whitfield", sentAt: Date(), notificationKey: "n7",
@@ -33,9 +44,13 @@ import Testing
                 watched += 1
                 let links = [link] + others
                 let mentions = mentions
+                let access = access
                 return ChatLinkMonitor(
                     database: database, deliverOn: .main,
-                    scan: { _ in ChatLinkMonitor.Snapshot(access: .granted, links: links, mentions: mentions) },
+                    scan: { _ in
+                        guard access.isGranted else { return ChatLinkMonitor.Snapshot(access: .denied) }
+                        return ChatLinkMonitor.Snapshot(access: .granted, links: links, mentions: mentions)
+                    },
                     onChange: onChange
                 )
             }
@@ -213,6 +228,49 @@ import Testing
         try? await Task.sleep(for: .milliseconds(300))
         #expect(answers.count == 1)
         #expect(settings.chatLinks.keys == [PRKey("contoso", 7)])
+    }
+
+    /// While Notification Center can't be read, nothing tells whether it still has their messages: none is asked about,
+    /// not the next in turn nor any for another model you choose, while the one being asked about is answered all the
+    /// same, and none is listed by its title. Once it can be read again, each it still has is asked about, and listed.
+    @Test func noMessageIsAskedAboutWhileNotificationCenterCantBeRead() async {
+        let settings = settings(enabled: true, organizations: ["contoso"])
+        let another = PullRequestMention(
+            number: 16180339, app: "com.microsoft.teams2", sender: "Sam Rivera", sentAt: Date(), notificationKey: "n16",
+            text: "Sam Rivera\nand this one, please: Pull request 16180339: Fix the flaky test"
+        )
+        let standIn = StandIn(mentions: [titled, another])
+        let store = store(settings, reading: standIn)
+        var answers: [CheckedContinuation<Result<String, OnDeviceModel.Failure>, Never>] = []
+        store.reviewChecker.askOnDevice = { _, _ in await withCheckedContinuation { answers.append($0) } }
+        var askedCopilot = 0
+        store.reviewChecker.askCopilot = { _, _ in
+            askedCopilot += 1
+            return .success("Yes")
+        }
+        store.updateChatMonitor()
+        await waitUntil { answers.count == 1 && !settings.chatLinks.links.isEmpty }
+
+        standIn.access.isGranted = false
+        store.refreshChats()
+        await waitUntil { store.chatAccess == .denied }
+        answers[0].resume(returning: .success("Yes"))
+        await waitUntil { store.reviewChecker.verdict(for: titled, model: StorySummaries.appleIntelligenceModel) != nil }
+        // Time for the next to be asked about, if it would.
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(answers.count == 1)
+        #expect(settings.chatLinks.keys == [PRKey("contoso", 7)])
+
+        settings.chatLinkCheck = "claude-haiku-4.5"
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(askedCopilot == 0)
+
+        standIn.access.isGranted = true
+        store.refreshChats()
+        await waitUntil { settings.chatLinks.links.count == 3 }
+        let listed: Set = [PRKey("contoso", 7), PRKey("contoso", 31415926), PRKey("contoso", 16180339)]
+        #expect(settings.chatLinks.keys == listed)
+        #expect(askedCopilot == 2)
     }
 
     /// A pull request a notification linked stays that link once its app puts a message there that names it only by its

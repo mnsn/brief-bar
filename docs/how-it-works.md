@@ -3458,11 +3458,11 @@ as you turn it on, in Settings › Pull Requests, it says what it reads.
   the answer comes, the pull request isn't listed, or read in Azure DevOps; one already listed stays
   meanwhile. Messages are asked about one at a time, in the order they came, and each only once,
   however many pull requests it names (`ReviewRequestChecker`); one whose notification goes, or whose
-  pull requests can't be listed any more, before its turn isn't asked about. The answers are kept in
-  memory, each with a fingerprint of its message (a SHA-256 digest), never the message, until you
-  choose another model, turn the setting off or quit, and then each message of the
-  past week that Notification Center still has is asked about again. Links are never checked, and with
-  **Off**, every title is listed.
+  pull requests can't be listed any more, before its turn isn't asked about, and nor is any while
+  BriefBar can't read Notification Center. The answers are kept in memory, each with a fingerprint of
+  its message (a SHA-256 digest), never the message, until you choose another model, turn the setting
+  off or quit, and then each message of the past week that Notification Center still has is asked
+  about again. Links are never checked, and with **Off**, every title is listed.
 - Through Copilot, `CopilotSummarizer` runs the CLI as it does for a summary, with no tools, in the same
   folder, with the instructions and the message in its prompt, in a session named "BriefBar review
   check": a premium request for each message, by itself, as it comes, and again after BriefBar
