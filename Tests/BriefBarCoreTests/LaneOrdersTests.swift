@@ -193,10 +193,11 @@ import Testing
         #expect(LaneOrderKey(.mission(.story(Self.story)), missions: []) == .story(Self.story))
         #expect(LaneOrderKey(.story(Self.story), missions: []) == .story(Self.story))
         #expect(LaneOrderKey(.mission(plan.key), missions: []) == .mission(plan.key))
-        let keys: [LaneOrderKey] = [.story(Self.story), .mission(plan.key), .notInAMission, .all]
+        let keys: [LaneOrderKey] = [.story(Self.story), .mission(plan.key), .reviews, .notInAMission, .all]
         #expect(keys.map(\.description) == [
-            "story/workItem/contoso/5001", "mission/plan/6f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f", "none", "all",
+            "story/workItem/contoso/5001", "mission/plan/6f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f", "reviews", "none", "all",
         ])
+        #expect(LaneOrderKey(.reviews, missions: [plan]) == .reviews)
         #expect(keys.map { LaneOrderKey($0.description) } == keys)
         #expect(LaneOrderKey("mission/story/workItem/contoso/5001") == .story(Self.story))
         #expect(LaneOrderKey("story/pullRequest/contoso/4101") == nil)

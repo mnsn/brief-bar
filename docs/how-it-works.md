@@ -1657,6 +1657,7 @@ what you and sessions set, its order, and, for yours, how far it got (below). Th
 | You or a session set one, the latest of them, and it still holds | What was set | **Find a reviewer**, **Waiting on Sam**, **You set it 2h ago**, **‘Cart’ says it's ready** |
 | Someone else's: you're asked, someone sent it to you, or new commits came since your vote | Your review | **Sam asked you**, **Priya sent it in Teams**, **New commits by Sam** |
 | Someone else's: you want changes | In progress | **Waiting for Sam's changes** |
+| Someone else's: you approved it, with or without suggestions | Approved | **You approved it** |
 | Yours: a draft, but one a session finished writing that nobody else approved, which is yours to review | In progress | **Draft** |
 | Yours: ready to complete, and its order lets it | Can merge | **Complete it** |
 | Yours: ready to complete, after one BriefBar hasn't seen merge | Waits for another PR | **After !4102** |
@@ -1683,7 +1684,16 @@ it otherwise, which **‘Cart’ is on it** says, so that Fix next doesn't offer
 They're its flags (`StageFlag`): after its reason, **Maria approved it · build failed**, **‘Cart’ finished · ‘Cart’ asks
 you**, wherever its words show: its row's and its label's tooltips and its details, Up Next, and what its mission waits for, VoiceOver
 hearing each after a pause; and marks on its card, **✕ Build failed**, **✋ Sam wants changes**. Fix next has what they
-say needs you, from every column (below). Someone else's pull request that asks nothing of you has no stage.
+say needs you, from every column (below). Someone else's pull request that asks nothing of you, and that you haven't
+voted on, has no stage.
+
+**Someone else's.** One you want changes on waits for its author, not for you (`StageReading.waitsForItsAuthor`): it's
+in In progress, but its label, card, track and Map node are in Waits' gray rather than In progress's color
+(`StageReading.color`), and it never keeps In progress open on a narrow Board (`BoardCard.isYourMove`). One you
+approved, with or without suggestions, as your vote in its reviewers says (`StageFacts.youApproved`), stays in Approved
+until it merges, unless something brings it back to you, as new commits since your vote, or someone sending it to you,
+do: it needs nothing more of you (`StageReading.youApprovedIt`), so its card and Map node are faded and wear Approved's
+seal wherever they are, in a joined column or not, and it never wears Next (`PullRequestBoard.nextInColumn`).
 
 **How far yours got.** BriefBar never moves one of yours back on its own, but where it loses what its stage stands for:
 its approval, as when a push resets the votes or Azure DevOps requires another reviewer, back to Teammate's review from
@@ -1722,7 +1732,8 @@ nothing); Teammate's review, on yours, until the votes others cast change (a dig
 so asking someone else to review it keeps it, and, on someone else's, until your own vote changes or new commits come;
 Your review until you change it; merging or closing ends any.
 **Finished My Review** sets Teammate's review: on someone else's, it takes it off your board until you vote in Azure
-DevOps, or something new needs you there. Sessions never put someone else's pull request in progress, whether they work
+DevOps, which brings it back in Approved or In progress, as your vote says (above), or something new needs you there.
+Sessions never put someone else's pull request in progress, whether they work
 on it or set its stage. BriefBar never
 votes or changes anything in Azure DevOps for a stage.
 
@@ -1911,6 +1922,21 @@ lists have it only from a chat, as a stage you set does, but not because another
 **Forget Stages…** forgets them all, with every account, and turning Azure DevOps off forgets its own. `needs_me` reads
 those kept in the preferences for the account its lists read with, and lists each first in its stage, as the Board does.
 
+**Reviews.** With Lanes: Missions, on both pages, someone else's pull requests in none of your missions, those you
+review or someone sent you, have a lane of their own, first, **Reviews** (`BoardLane.Kind.reviews`,
+`PullRequestBoard.make`); yours in none are last, in Not in a mission's, and someone else's in one of your missions
+stays in that mission's lane, its card saying whose it is. While none of its cards needs you
+(`BoardLane.isQuietReviews`, `BoardCard.needsYou`), as when they wait for their authors' changes, you approved them or
+they merged, it folds to a line that counts them, those in progress by author, then the rest by stage, in the columns'
+order, "2 waiting for Sam · 1 approved" (`BoardText.reviewsFolded`), with no check mark, as nothing there is finished.
+It opens by itself once one needs you, as when someone sends it to you or its author pushes after your vote, and, as any
+lane, doesn't fold while My Work's search shows only what matches. Opened by you, or by Show Them for a card there that
+names your work, it stays open until you fold it or the board goes, needing you or not. The Pull Requests page's Map,
+which has a band for each mission, has one for it too, first (`ReviewsBand`): its cards' nodes in the order of the
+Board's columns, with no lines, as no order of yours holds them, and no fold; the line under the Map doesn't count them
+among those it doesn't draw (`OrderMap.undrawn(_:in:reviews:)`). My Work's Map has its band as it has every lane's
+(below).
+
 A pull request in two missions has a card in each lane, and counts once. On the Board (`OrderBoardView`), a card drags
 with SwiftUI's `draggable`, carrying its reference and a token made for that drag alone (`BoardDrag`), so a column takes
 only a card dragged from its own board, never text from another app that names a pull request. A drop, and the columns
@@ -1959,8 +1985,9 @@ still moves it. None is set as next while
 stacked on a pull request BriefBar hasn't seen merge, or still targeting the branch of one that merged
 (`OrderMission.whyNotNext`, which Set as Next to Merge uses too). Undo stays on the Board when a change takes a card
 off it: in its mission's lane, which has Undo for all its pull requests, as List's card does, and shows while that says
-what you changed though none of its cards is left to show, or in a lane of those in no mission, kept for it
-(`PullRequestBoard.lanes(keepingUndoOf:missions:)`, `shownLanes`), and with Lanes: None in the one lane,
+what you changed though none of its cards is left to show, or in a lane kept for it, Reviews, first, for someone else's,
+else that of those in no mission (`PullRequestBoard.lanes(keepingUndoOf:missions:)`, `undoLane(of:)`, `shownLanes`),
+and with Lanes: None in the one lane,
 kept for it once no card is left in it. A row's order capsule, clicked in another sort, shows its mission's lane on
 the Board, as it shows the mission in List and on the Map; with Lanes: None, which has no lane for it, the Board shows
 a lane for each mission again, remembered (`PullRequestOrder.reveal(_:kinds:)`). The page scrolls the lane, the first
@@ -1977,8 +2004,9 @@ folds, until they fit: Completed, Merged, Waits and To start, whatever they hold
 that needs least from you first (`BoardFolding.thenWhereYouWait`), Can merge, In progress, Teammate's review and
 Approved, one step from done, last, then any other from the left; never one where it's your move
 (`PullRequestBoard.hasYourMove`: a card in Your review; one in Can merge that's ready and doesn't complete by itself;
-one in In progress that's your draft or that you set there, while no session writes it or asks you about it, which its
-flags say; or a work item you started, with no pull request or Copilot task, `BoardTask.isYourMove`), nor one you chose.
+one in In progress that's your draft or one of yours that you set there, while no session writes it or asks you about
+it, which its flags say; or a work item you started, with no pull request or Copilot task, `BoardTask.isYourMove`), nor
+one you chose.
 What still doesn't fit scrolls, and open columns share the room the strips leave. So the 664 points the Board has in a
 946-point window take three open columns and the rest as strips, with My Work's + Sprint Tasks too, whose nine columns
 take 3 × 172 + 6 × 18 + 2 × 10 + 6 × 3 = 662. A strip's count is in a pill bordered in its column's color where one of
@@ -2132,9 +2160,10 @@ so before its stage, Merged. A story's lane whose work is all resolved or done, 
 (`BoardLane.isFinishedStory`), folds to its header, as a finished mission's does, until you open it: its header doesn't
 say its pull requests aren't on your board yet, and the line under it says what it holds, "1 merged · 2 completed"
 (`finishedWork`). A finished mission's lane folds while none of its cards is work of yours still to do
-(`BoardLane.hasWorkToDo`): in To start or In progress, not resolved yet, or named by a pull request's card. The line a
-lane folds to takes the keyboard's focus as a card does, whatever the Mac's keyboard navigation, so that Tab reaches
-what it hides, and Return, Space or a click folds the lane or shows it. The columns, their widths and their counts come
+(`BoardLane.hasWorkToDo`): in To start or In progress, not resolved yet, or named by a pull request's card; the Reviews
+lane, while nothing in it needs you (above). The line a lane folds to takes the keyboard's focus as a card does,
+whatever the Mac's keyboard navigation, so that Tab reaches what it hides, and Return, Space or a click folds the lane
+or shows it. The columns, their widths and their counts come
 from one list (`PullRequestBoard.columns`, `count(of:)`). A work item's card can take the keyboard's focus as a pull
 request's does, and Return or Space shows its details beside the Board. Moved to another column of its lane, by a drag,
 ⌘→ or ⌘←, it puts its work item in that column's state, with Make Changes in Azure DevOps on ([Changing a work item's
@@ -2197,8 +2226,9 @@ Move Down, Move to Top and Reset Order, under a Your Order header in its menu, R
 actions, which then say where it is, "2 of 5 in To start" (`BoardText.place`). A menu doesn't scroll the page, which
 stays where you are as you move one card after another to the top. A pull request's card there moves too, its stage
 staying. Each lane's order has a key (`LaneOrderKey`): a story's, for the story's own lane and the lane of a mission for
-that story, so that its work keeps your order once its first pull request makes it a mission; a mission's; that of the
-lane of what's in no mission; and Lanes: None's. `PullRequestBoard.inYourOrder` gives each lane its key and order, and
+that story, so that its work keeps your order once its first pull request makes it a mission; a mission's; the Reviews
+lane's; that of the lane of what's in no mission; and Lanes: None's. `PullRequestBoard.inYourOrder` gives each lane its
+key and order, and
 `BoardLane.items(in:)` puts a column's cards in it, those it doesn't have after them, in the Board's order; the Board
 works out each card's place from that once a column. A lane has no order until you move a card there: that move puts all
 its cards in To start and In progress in your order as they show, In progress's first, and work that comes later goes to
@@ -2253,16 +2283,18 @@ what holds what instead (`WorkMap`, drawn by `WorkMapView`), from the same board
 mission whatever the Board's lanes: a node for each pull request's card, and, with + Sprint Tasks or + All My Tasks, for
 each work item's own card, as the Board has them (`BoardItem`), and for each step, work with no pull request or work item
 yet (`MapStep`, `WorkMapItem`), by ID (`MapNodeID`). **By Mission | All** (`MapGroupingPicker`, `order.map.grouping`)
-puts them together. By Mission, a band for each of the Board's lanes, with its header, a mission's with its next steps,
-a story's, or Not in a mission's (`WorkMap.Band`), its cards and the steps added there, and, dimmed and outlined dashed,
-naming their band, what those are joined to by a line in other bands, one step away, at most 12, so that each band reads
-on its own; a step goes in the band it was added in, by its lane's key (`LaneOrderKey`), Not in a mission's even while
-the Board has no such lane, else in the band of most of the nearest cards it's joined to, the Board's first of those as
-near, else in Not in a mission (`WorkMap.Edges.nearest`). All, on one canvas (`WorkMapCanvas`, laid out by a `Layout` of
-its own, in one sideways scroll): a graph for each set of cards and steps that lines join, whatever their lanes, the set
-with the Board's first card first, under the names of the lanes they're in (`WorkMap.Group`), their columns lined up
-(`WorkMap.columns`); then those no line joins, under Not connected, in a grid of as many across as fit the page, at least
-one, what's still to do first. A drag from any node onto another draws a line, across graphs too.
+puts them together. By Mission, a band for each of the Board's lanes, with its header, the Reviews lane's, first, a
+mission's with its next steps, a story's, or Not in a mission's (`WorkMap.Band`), its cards and the steps added there,
+and, dimmed and outlined dashed, naming their band, what those are joined to by a line in other bands, one step away, at
+most 12, so that each band reads on its own; a step goes in the band it was added in, by its lane's key
+(`LaneOrderKey`), Not in a mission's even while the Board has no such lane, else in the band of most of the nearest
+cards it's joined to, the Board's first of those as near, but the Reviews band only where no other is as near, so that
+one joined to yours goes with yours, else in Not in a mission (`WorkMap.Edges.nearest`). All, on one canvas
+(`WorkMapCanvas`, laid out by a `Layout` of its own, in one sideways scroll): a graph for each set of cards and steps
+that lines join, whatever their lanes, the set with the Board's first card first, under the names of the lanes they're
+in (`WorkMap.Group`), their columns lined up (`WorkMap.columns`); then those no line joins, under Not connected, in a
+grid of as many across as fit the page, at least one, what's still to do first. A drag from any node onto another draws
+a line, across graphs too.
 
 The lines come from the missions' orders, every mission's, and from what you and sessions said on the Map
 (`WorkMap.Edges`): yours, `order.map.edits`, which only the app writes, and sessions', `order.map.told`, which only
@@ -2485,8 +2517,8 @@ in its organization have you, as with Show: Pull Requests, which reads no sprint
 chain ends at one the page doesn't know, and below one above the level chosen, which has no line, even where it's a
 card; and a card is never part of itself, as a pull request's that names a task and its story, nor of another that
 stands for the parent too, as two that each name both, which would wait for each other. Each goes in the band it's
-joined to most nearly, parts and parents counting as lines do (`Edges.nearest`). A lighter line
-(`WorkMapLine.Style.parent`), never dotted, goes from each node to the nearest it's part of, up its own work items'
+joined to most nearly, as a step added nowhere does, parts and parents counting as lines do (`Edges.nearest`). A lighter
+line (`WorkMapLine.Style.parent`), never dotted, goes from each node to the nearest it's part of, up its own work items'
 parents, through those that don't show, so that a hidden card that names other work items too doesn't take it up theirs
 (`WorkMap.Chains`, `Edges.parents(of:among:)`), as a parent waits for its children to close, so that it goes a wave
 after all that's part of it; but not where a line joins the two already, either way, which says more, nor where the node

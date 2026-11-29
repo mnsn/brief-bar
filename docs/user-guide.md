@@ -396,7 +396,10 @@ from what Azure DevOps and its order show: nobody, you or a session, can set the
 under its heading, with its next step, such as **Finished My Review** or **Add Reviewers in Azure DevOps**. Stages
 only label rows: groups, Needs You, counts, notifications and the brief stay as they were. On someone else's pull
 request, Finished My Review takes it off your board until you vote in Azure DevOps, which is still yours to do, or
-something new needs you there.
+something new needs you there. Once you approve it, it's in **Approved**, saying **You approved it**, its card and its
+node on the Map faded, with Approved's seal, never marked Next, until it merges or something new needs you there, such
+as new commits; once you want changes on it, it's in **In progress**, saying **Waiting for Sam's changes**, but in gray,
+as Waits is, rather than In progress's color, as it waits for its author, not for you.
 
 **Up Next**, at the top of the window's page while [Pull Request Order](#settings) is on, says what's next for you,
 whichever way you sort: a slot for each next step that's yours, in its stage's color, each with its first pull request
@@ -426,10 +429,17 @@ one for its details; **2 more ›** shows the rest on the Board, and Fix next's,
 to fold it, and BriefBar remembers. It changes no group or count.
 
 By Mission, **List | Map | Board** offers the **Board**: a column for each stage, **In progress**, **Your review**,
-**Teammate's review**, **Approved**, marked with a seal, **Can merge**, **Waits** and **Merged**; and a lane for each
-mission with a card in a column you haven't hidden, its header naming your next steps in it, such as **Review !4093** or
-**Find a reviewer: !4079**, then a lane for the pull requests in no mission. A mission with no card to show leaves the
-Board, though List and the Map still show it, such as one whose pull requests are teammates' you declined, or were
+**Teammate's review**, **Approved**, marked with a seal, **Can merge**, **Waits** and **Merged**; and first a
+**Reviews** lane, for teammates' pull requests in none of your missions that you review or someone sent you, then a lane
+for each mission with a card in a column you haven't hidden, its header naming your next steps in it, such as **Review
+!4093** or **Find a reviewer: !4079**, then a lane for your pull requests in no mission. A teammate's pull request in
+one of your missions stays in that mission's lane, showing whose it is. While nothing in the Reviews lane needs you, as
+its pull requests wait for their authors' changes, or you approved them, it folds to a line that counts them, such as
+**2 waiting for Sam · 1 approved**: click it, or Tab to it and press **Return** or **Space**, to show its cards, and
+again to fold it. It opens by itself once one of them asks for your review again, such as with new commits since your
+vote, and never folds while you search; the Map, beside it, draws them in a **Reviews** band, first too. A mission with
+no card to show leaves the Board, though List and the Map still show it, such as one whose pull requests are teammates'
+you declined, or were
 abandoned, or, once you hide Merged, all merged. **Lanes: None** puts every card in one. A card shows its marks under
 why it's there, such as **✕ Build failed** or **✋ Sam wants changes**, and, with [Show Links](#links) on, its links' capsules
 beside its stage, as its row has them, such as the one for the Copilot sessions on it. A mission's header names the
@@ -455,10 +465,10 @@ merged, its
 order what it waits for, and someone else's pull request asks its own reviewers, so **Finished My Review** takes it off
 your board instead, there and in its menus. A row's order capsule, such as **Next to merge**, clicked in another sort
 shows its mission's lane, and a lane for each mission again if they were None. A line under the Board counts the pull
-requests in your lists that aren't on it, such as others' you approved, and **Show By Status** lists them, then the
-missions and stories whose lanes it doesn't show: **3 more in your lists, and 1 mission with no cards to show, aren't on
-the board**. GitHub's page, whose pull requests have no stages, offers List and Map, and shows List where you chose the
-Board.
+requests in your lists that aren't on it, such as others' you declined or finished reviewing, and **Show By Status**
+lists them, then the missions and stories whose lanes it doesn't show: **3 more in your lists, and 1 mission with no
+cards to show, aren't on the board**. GitHub's page, whose pull requests have no stages, offers List and Map, and shows
+List where you chose the Board.
 
 Click a column's title to fold it to a narrow strip, and click the strip to open it again: BriefBar remembers which you
 folded or opened, and folding changes no stage. A strip shows its column's mark and count, and in each lane its name and
@@ -471,8 +481,8 @@ first, then those where you wait on others, the one that needs least from you fi
 requests complete by themselves, **In progress** while nothing in it is yours alone, **Teammate's review**, and
 **Approved** last. Never a column where it's your move, as **Your review** while a review waits on you, **Can merge**
 while you can complete one, or **In progress** while it holds something only you are working on, with no session at it:
-your draft, one you set there yourself, or a work item you started; nor one you opened yourself. Only past that does the
-Board scroll sideways. Right-click a title or
+your draft, one of yours you set there yourself, or a work item you started, not a teammate's, which waits for its
+author; nor one you opened yourself. Only past that does the Board scroll sideways. Right-click a title or
 a strip for why it's folded, **Fold** or **Open**, and, once you chose, **Let BriefBar Decide**. While you drag a card, a
 strip that takes it springs open as you hold the card over it a moment, as Finder's folders do; once you drop it, each
 column folds as it would have, so one you folded keeps the card in its strip, counted, and its title flashes. **⌘→** and
@@ -531,7 +541,7 @@ to turn it on until it is; and it doesn't read Azure DevOps' links from a work i
 work stays in To start. A work item's card goes in its story's mission's lane; for a story in the sprint whose pull
 requests aren't on your board, in a lane of the story's own, which folds to its header once that work is all resolved
 or done, as a finished mission's lane does, saying what it holds, such as **1 merged · 2 completed**: click that, or
-press **Return** or **Space** on it, to show the lane; otherwise with the pull requests in no mission. A story's lane
+press **Return** or **Space** on it, to show the lane; otherwise with your pull requests in no mission. A story's lane
 whose work is all in columns you hid leaves the Board, as a finished mission's does; the Sprint page still shows it.
 With + All My Tasks, those outside the sprint come after the sprint's, each card saying where it is: its sprint, such as
 **Sprint 38**, or **No sprint**. Stories, features and epics assigned to you outside the sprint aren't shown; a story of
@@ -564,10 +574,10 @@ up all it waits for and all that waits for it. A pull request's node names the w
 **Task 5112**; a work item's starts with its state, as a task's line on the Sprint page does, a menu of the states it
 can be put in with **Make Changes in Azure DevOps** on (**Set your work's state**, below), and is dashed and gray until
 it starts; and a step's has a circle that marks it done, and ✨ where a session added it. **By Mission**, beside it,
-draws a graph for each of the Board's lanes, under its header: a mission's, with its next steps, a story's, and what's
-in no mission, with what its cards are joined to in other lanes, dimmed, naming where they are. **All** draws every
-graph together, their columns lined up, each named by the lanes its cards are in, then a grid of what no line joins,
-under **Not connected**, as wide as the page.
+draws a graph for each of the Board's lanes, under its header: the Reviews lane's, first, a mission's, with its next
+steps, a story's, and what's in no mission, with what its cards are joined to in other lanes, dimmed, naming where they
+are. **All** draws every graph together, their columns lined up, each named by the lanes its cards are in, then a grid
+of what no line joins, under **Not connected**, as wide as the page.
 
 Edit it as you go, as an order doesn't always say it right: drag from a node onto what waits for it to draw a line,
 across graphs too, which joins them; click a line, then **Take Away**, for one that's wrong; right-click a node for its

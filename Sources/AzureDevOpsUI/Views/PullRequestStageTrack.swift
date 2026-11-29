@@ -5,10 +5,10 @@ import SwiftUI
 
 /// Under a pull request's heading, in its details, while Pull Request Order shows its stage: the steps of its flow, In
 /// progress › Your review › Teammate's review › Approved › Can merge, wrapping where the details are narrow, the one it's
-/// in filled in its stage's color and those before it ticked, Merged ticking them all; why it's there, since when and who
-/// set it; its next step's button; and its stage's menu. A click on one of the first three moves it there; Approved's and
-/// Can merge's say when they come, or, while it waits, what its order puts first. Someone else's that you finished
-/// reviewing says so, off your board.
+/// in filled in its stage's color, gray for someone else's that waits for its author's changes, and those before it ticked,
+/// Merged ticking them all; why it's there, since when and who set it; its next step's button; and its stage's menu. A
+/// click on one of the first three moves it there; Approved's and Can merge's say when they come, or, while it waits, what
+/// its order puts first. Someone else's that you finished reviewing says so, off your board.
 struct PullRequestStageTrack: View {
     let item: PRSnapshot
     @ObservedObject var ordering: PullRequestOrder
@@ -41,9 +41,9 @@ struct PullRequestStageTrack: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(reading.stage.color.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(reading.color.opacity(0.06)))
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(reading.stage.color.opacity(0.28), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(reading.color.opacity(0.28), lineWidth: 1)
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Stage")
@@ -77,7 +77,7 @@ struct PullRequestStageTrack: View {
         // Its own stage where the track's is Can merge's: Waits, by what it waits for.
         let shown = stage == .canMerge && reading.stage == .waits ? PullRequestStage.waits : stage
         let title = shown == .waits ? StageText.why(reading, name: ordering.name(of:)) : shown.title
-        let label = StageTrackStep(stage: shown, title: title, place: state)
+        let label = StageTrackStep(stage: shown, title: title, place: state, tint: reading.waitsForItsAuthor ? reading : nil)
         let spoken = "\(shown == .waits ? "Waits for another PR, " + title : shown.title), "
             + (state == .done ? "done" : state == .current ? "current" : "to come")
         // Someone else's asks for its own reviews: Finished My Review takes it off your board instead.
@@ -184,9 +184,10 @@ struct PullRequestStageTrack: View {
     }
 }
 
-/// One step of a pull request's stage track: its symbol and title, filled in its stage's color while it's the one it's in.
-/// Waits, which says what it waits for, keeps to one line where it fits, as the other steps do, and wraps where the track
-/// is too narrow for it, as with bigger text, rather than running past the details.
+/// One step of a pull request's stage track: its symbol and title, filled in its stage's color while it's the one it's in,
+/// gray for someone else's that waits for its author's changes. Waits, which says what it waits for, keeps to one line
+/// where it fits, as the other steps do, and wraps where the track is too narrow for it, as with bigger text, rather than
+/// running past the details.
 struct StageTrackStep: View {
     enum Place {
         case done, current, later
@@ -195,6 +196,12 @@ struct StageTrackStep: View {
     let stage: PullRequestStage
     let title: String
     let place: Place
+    /// The reading whose colors it takes while it's the one it's in, rather than its stage's (`StageReading.color`): gray
+    /// for someone else's that waits for its author's changes. Nil for its stage's.
+    var tint: StageReading? = nil
+
+    private var color: Color { tint?.color ?? stage.color }
+    private var textColor: Color { tint?.textColor ?? stage.textColor }
 
     var body: some View {
         if stage == .waits {
@@ -216,17 +223,17 @@ struct StageTrackStep: View {
     }
 
     private var fill: Color {
-        place == .current ? stage.color.opacity(0.16) : Color.clear
+        place == .current ? color.opacity(0.16) : Color.clear
     }
 
     private func label(lines: Int, alignment: VerticalAlignment) -> some View {
         HStack(alignment: alignment, spacing: 4) {
             Image(systemName: place == .done ? "checkmark.circle.fill" : place == .current ? stage.symbol : "circle")
                 .font(size: 10, weight: .bold)
-                .foregroundStyle(place == .current ? stage.color : Color.secondary)
+                .foregroundStyle(place == .current ? color : Color.secondary)
             Text(stage == .waits ? Self.unbroken(title) : title)
                 .font(size: 11.5, weight: place == .current ? .bold : .regular)
-                .foregroundStyle(place == .current ? stage.textColor : place == .done ? Color.secondary : Color.secondary.opacity(0.8))
+                .foregroundStyle(place == .current ? textColor : place == .done ? Color.secondary : Color.secondary.opacity(0.8))
                 .lineLimit(lines)
         }
         .padding(.horizontal, place == .current ? 6 : 2)

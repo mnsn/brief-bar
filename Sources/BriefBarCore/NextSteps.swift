@@ -826,10 +826,14 @@ public enum BoardLanes: String, CaseIterable, Sendable {
     }
 }
 
-/// A lane of the Board: a mission's cards, those in no mission, or all of them; on My Work, with + Sprint Tasks, also a
-/// story's work items, for one with no mission.
+/// A lane of the Board: a mission's cards, those in no mission, or all of them; with a lane for each mission, first, the
+/// Reviews lane of others' pull requests in none of your missions; on My Work, with + Sprint Tasks, also a story's work
+/// items, for one with no mission.
 public struct BoardLane: Equatable, Sendable, Identifiable {
     public enum Kind: Hashable, Sendable {
+        /// Someone else's pull requests in none of your missions, which you review, or someone sent you, with Lanes:
+        /// Missions: first. Someone else's in one of your missions shows in its lane.
+        case reviews
         case mission(MissionKey)
         /// A story's work items, on My Work with + Sprint Tasks, where no mission is the story's: after the missions'.
         case story(ItemRef)
@@ -891,6 +895,13 @@ public struct BoardLane: Equatable, Sendable, Identifiable {
 
     public var isEmpty: Bool { columns.values.allSatisfy(\.isEmpty) && tasks.isEmpty }
 
+    /// The Reviews lane while nothing in it needs you (`BoardCard.needsYou`), as others' pull requests that wait for their
+    /// authors' changes, that you approved or that merged: it folds to the line that counts them
+    /// (`BoardText.reviewsFolded`) until you open it, and opens by itself once someone asks you to review one.
+    public var isQuietReviews: Bool {
+        kind == .reviews && !cards.contains(where: \.needsYou)
+    }
+
     /// Its next steps that are yours, in the order Up Next takes them: what a session asks you, what to fix, reviews, finding
     /// a reviewer, completing. What asks you and what to fix as Fix next has them, from every column, the one you chose for
     /// it first; the rest as their column has them, the one you chose for Up Next's slot first.
@@ -938,8 +949,8 @@ public struct PullRequestBoard: Equatable, Sendable {
     /// The card that wears Next in each column, across the lanes, where its order says what's next
     /// (`PullRequestStage.firstWearsNext`): in a column with an Up Next slot, the slot's, Your next review's or Follow up
     /// next's, the first of the column's cards it has, none while it has none, as when none of Teammate's review's waits on
-    /// teammates alone; in each column Up Next has no slot for, as it waits on others, its first card:
-    /// Approved's, Can merge's and Waits'.
+    /// teammates alone; in each column Up Next has no slot for, as it waits on others, its first card but someone else's
+    /// you approved, which needs nothing more of you (`StageReading.youApprovedIt`): Approved's, Can merge's and Waits'.
     public var nextInColumn: [PullRequestStage: ItemRef]
     public var upNext: UpNext
     /// Each pull request on the board, once.
@@ -970,6 +981,10 @@ public struct PullRequestBoard: Equatable, Sendable {
     /// a pull request's card that matches is for too, as a task changed in several repositories has a pull request in each
     /// (`matching`). Never a work item's own card. Empty without a search.
     public var related: Set<ItemRef> = []
+    /// Someone else's pull requests of the page's kinds, on the board or not, such as one you finished reviewing: with a
+    /// lane for each mission, the Undo line of your change to one that left the board, where no mission has it, shows in
+    /// the Reviews lane.
+    public var theirs: Set<ItemRef> = []
 
     public init(
         lanes: [BoardLane] = [], counts: [PullRequestStage: Int] = [:], next: [UpNextSlot: ItemRef] = [:],
@@ -994,9 +1009,11 @@ public struct PullRequestBoard: Equatable, Sendable {
     ///   - lanes: a lane for each mission, or one for all.
     ///   - picks: the pull requests you chose for Up Next's slots, each first in its column, in every lane that has it,
     ///     while its slot has it.
+    ///   - theirs: someone else's pull requests that `stages` may not have, as one that asks nothing of you, for the Undo
+    ///     of your change to one (`theirs`): those `stages` has, it tells.
     public static func make(
         stages: [ItemRef: StageReading], missions: [OrderMission], kinds: Set<ItemRef.Kind>, lanes: BoardLanes = .missions,
-        picks: UpNextPicks = UpNextPicks()
+        picks: UpNextPicks = UpNextPicks(), theirs: Set<ItemRef> = []
     ) -> PullRequestBoard {
         let shown = missions.filter { $0.shows(kinds) }
         let onBoard = Self.onBoard(stages, kinds: kinds)
@@ -1043,7 +1060,11 @@ public struct PullRequestBoard: Equatable, Sendable {
         for stage in PullRequestStage.columns {
             let cards = sorted[stage] ?? []
             if !cards.isEmpty { counts[stage] = cards.count }
-            if stage.firstWearsNext, UpNextSlot.first(in: stage) == nil, let first = cards.first { nextInColumn[stage] = first.ref }
+            // Someone else's you approved needs nothing more of you: it never wears Next.
+            if stage.firstWearsNext, UpNextSlot.first(in: stage) == nil,
+               let first = cards.first(where: { !$0.reading.youApprovedIt }) {
+                nextInColumn[stage] = first.ref
+            }
         }
         for kind in UpNextSlot.allCases {
             // Fix next has what needs you from every column; the others, their column's cards they take.
@@ -1059,23 +1080,33 @@ public struct PullRequestBoard: Equatable, Sendable {
         var boardLanes: [BoardLane] = []
         switch lanes {
         case .missions:
+            // Someone else's in none of your missions comes first, in the Reviews lane; yours in none, last.
+            let reviews = outside.filter { !$0.reading.isYours }
+            if !reviews.isEmpty {
+                boardLanes.append(BoardLane(
+                    kind: .reviews, columns: columns(reviews, stages: stages, picks: picks), fixFirst: picked[.fix]
+                ))
+            }
             for (mission, cards) in zip(shown, laneCards) {
                 boardLanes.append(BoardLane(
                     kind: .mission(mission.key), columns: columns(cards, stages: stages, picks: picks), fixFirst: picked[.fix]
                 ))
             }
-            if !outside.isEmpty {
+            let yours = outside.filter(\.reading.isYours)
+            if !yours.isEmpty {
                 boardLanes.append(BoardLane(
-                    kind: .notInAMission, columns: columns(outside, stages: stages, picks: picks), fixFirst: picked[.fix]
+                    kind: .notInAMission, columns: columns(yours, stages: stages, picks: picks), fixFirst: picked[.fix]
                 ))
             }
         case .none:
             if !all.isEmpty { boardLanes.append(BoardLane(kind: .all, columns: sorted, fixFirst: picked[.fix])) }
         }
-        return PullRequestBoard(
+        var board = PullRequestBoard(
             lanes: boardLanes, counts: counts, next: next, picked: picked, nextInColumn: nextInColumn, upNext: UpNext(slots: slots),
             refs: Set(onBoard.keys), kinds: kinds, mode: lanes
         )
+        board.theirs = theirs.union(stages.filter { !$0.value.isYours }.keys).filter { kinds.contains($0.kind) }
+        return board
     }
 
     /// The pull requests of `kinds` that `stages` put on the board, each a card of it, with their stages.
@@ -1098,19 +1129,21 @@ public struct PullRequestBoard: Equatable, Sendable {
     // MARK: Undo
 
     /// Its lanes, with one more where your last change was to one of the page's pull requests that no lane has now: it left
-    /// the board, and no mission's lane has it. That lane, of those in no mission, or of every card, shows its Undo line,
-    /// though it has no card.
+    /// the board, and no mission's lane has it. That lane, the Reviews lane for someone else's, first, else that of those
+    /// in no mission, or of every card, shows its Undo line, though it has no card.
     /// - Parameter missions: the missions the page shows, as the lanes' headers have them.
     public func lanes(keepingUndoOf changed: ItemRef?, missions: [OrderMission]) -> [BoardLane] {
         guard let changed, isUnhosted(changed, missions: missions) else { return lanes }
-        let kind: BoardLane.Kind = mode == .none ? .all : .notInAMission
-        return lanes.contains { $0.kind == kind } ? lanes : lanes + [BoardLane(kind: kind, columns: [:])]
+        let kind = undoLane(of: changed)
+        guard !lanes.contains(where: { $0.kind == kind }) else { return lanes }
+        let host = BoardLane(kind: kind, columns: [:])
+        return kind == .reviews ? [host] + lanes : lanes + [host]
     }
 
     /// The pull requests whose Undo line a lane shows, when your last change was to one of them: a mission's lane, every
     /// one of its mission's, those for its story apart from its order too, on the board or not, as List's card does; the
-    /// lane of those in no mission, or of every card, its cards, and the one you changed once it left the board where no
-    /// mission's lane has it.
+    /// Reviews lane, the lane of those in no mission, or of every card, its cards, and the one you changed once it left the
+    /// board where no mission's lane has it, someone else's in the Reviews lane.
     public func undoRefs(of lane: BoardLane, missions: [OrderMission], changed: ItemRef?) -> Set<ItemRef> {
         var refs = Set(lane.cards.map(\.ref))
         switch lane.kind {
@@ -1118,8 +1151,8 @@ public struct PullRequestBoard: Equatable, Sendable {
             if let mission = missions.first(where: { $0.key == key }) {
                 refs.formUnion(mission.refs)
             }
-        case .notInAMission, .all:
-            if let changed, isUnhosted(changed, missions: missions) { refs.insert(changed) }
+        case .reviews, .notInAMission, .all:
+            if let changed, isUnhosted(changed, missions: missions), undoLane(of: changed) == lane.kind { refs.insert(changed) }
         case .story:
             break
         }
@@ -1133,8 +1166,15 @@ public struct PullRequestBoard: Equatable, Sendable {
         return mode == .none || !missions.contains { $0.shows(kinds) && $0.contains(ref) }
     }
 
-    /// Of a page's pull requests, how many aren't on the board, such as others' that you approved, others' drafts, and those
-    /// closed without merging.
+    /// The lane that shows the Undo line of your change to a pull request no lane has: of every card, with Lanes: None; else
+    /// the Reviews lane for someone else's, and that of those in no mission for yours.
+    private func undoLane(of ref: ItemRef) -> BoardLane.Kind {
+        if mode == .none { return .all }
+        return theirs.contains(ref) ? .reviews : .notInAMission
+    }
+
+    /// Of a page's pull requests, how many aren't on the board, such as others' that ask nothing of you, others' drafts,
+    /// and those closed without merging.
     public func notOnBoard(_ listed: [ItemRef]) -> Int {
         Set(listed).subtracting(refs).count
     }
@@ -1378,7 +1418,7 @@ public enum BoardText {
         var lines: [String] = []
         if pullRequests > 0 {
             lines.append(
-                "Others' pull requests you approved or declined, others' drafts, and those closed without merging. By Status lists them."
+                "Others' pull requests you declined or finished reviewing, others' drafts, and those closed without merging. By Status lists them."
             )
         }
         if missions > 0 || stories > 0 {
@@ -1390,6 +1430,35 @@ public enum BoardText {
             lines.append("\(lane) lane shows while it has a card in a column you haven't hidden. \(elsewhere)")
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// The Reviews lane's title, on the Board and on the Maps.
+    public static let reviews = "Reviews"
+
+    /// The Reviews lane's tooltip: what it holds.
+    public static let reviewsHelp =
+        "Others' pull requests in none of your missions, which you review or someone sent you. Others' in one of your missions show with it."
+
+    /// What the Reviews lane holds, on the line it folds to while nothing in it needs you (`BoardLane.isQuietReviews`):
+    /// those in progress, which wait for their authors, by author, then the rest by stage, in the columns' order: "2
+    /// waiting for Sam · 1 approved", "1 waiting for Sam · 1 waiting for Chen · 1 merged".
+    /// - Parameter author: who opened a pull request, by their first name; one with none counts as in progress.
+    public static func reviewsFolded(_ lane: BoardLane, author: (ItemRef) -> String?) -> String {
+        var waiting: [(author: String, count: Int)] = []
+        var others: [PullRequestStage] = []
+        for card in lane.cards {
+            guard card.stage == .inProgress, let name = author(card.ref) else {
+                others.append(card.stage)
+                continue
+            }
+            if let index = waiting.firstIndex(where: { $0.author == name }) {
+                waiting[index].count += 1
+            } else {
+                waiting.append((name, 1))
+            }
+        }
+        let parts = waiting.map { "\($0.count) waiting for \($0.author)" } + [StageText.counts(others)].compactMap { $0 }
+        return parts.joined(separator: " · ")
     }
 
     /// What the Board says where every card it has, or that matches My Work's search, is in the columns you hid, whose tab

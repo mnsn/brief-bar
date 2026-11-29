@@ -280,15 +280,17 @@ import Testing
         return order
     }
 
-    /// A review Sam asks you for.
+    /// Sam's pull request: a review Sam asks you for, or one you approved.
     private static let review = ItemRef.pullRequest(organization: "contoso", number: 4088)
 
     /// Pull Request Order, on, told of one pull request of yours, a draft, In progress, and of a review Sam asks you for, in
-    /// Your review.
-    private static func withAReview() -> PullRequestOrder {
+    /// Your review, or of Sam's that you approved, in Approved, which needs you no more.
+    private static func withAReview(youApproved: Bool = false) -> PullRequestOrder {
         let defaults = MemoryDefaults()
         defaults.set(true, forKey: PullRequestOrderSetting.defaultsKey)
         let order = PullRequestOrder(defaults: defaults, isDemo: false, now: { Date(timeIntervalSince1970: 1_792_000_000) })
+        let sams = youApproved
+            ? StageFacts(role: .reviewer, votes: "10", youApproved: true) : StageFacts(role: .reviewer, asksYou: "Sam asked you")
         order.publish(
             .azureDevOps,
             pullRequests: [(ref, "robin/totals", "robin"), (review, "sam/coupons", "sam")].map { ref, branch, author in
@@ -297,7 +299,7 @@ import Testing
                     createdAt: Date(timeIntervalSince1970: 1_791_000_000)
                 )
             },
-            stages: [ref: StageFacts(role: .author, state: .draft), review: StageFacts(role: .reviewer, asksYou: "Sam asked you")],
+            stages: [ref: StageFacts(role: .author, state: .draft), review: sams],
             account: "robin@contoso.com"
         )
         return order
@@ -1565,6 +1567,30 @@ import Testing
         }
     }
 
+    /// Show Them asks for Sam's pull request that you approved, which names your work still to do, in the Reviews lane: that
+    /// folds while nothing in it needs you, work or not, so it opens for the card, as if you opened it, for the card to be
+    /// drawn there and take the keyboard.
+    @Test func aCardShowThemAsksForInTheFoldedReviewsLaneOpensItAndTakesTheKeyboard() async throws {
+        let order = Self.withAReview(youApproved: true)
+        #expect(order.stage(of: Self.review)?.stage == .approved)
+        let task = ItemRef.workItem(organization: "contoso", id: 5181)
+        let work = [SprintWork(
+            ref: task, story: nil, progress: .inProgress,
+            pullRequests: [LinkedPullRequest(ref: Self.review, state: .open(author: "Sam"))], copilotWorks: false
+        )]
+        let details = Details()
+        try await Self.showing(order, details: details, sprint: Sprint(work: work, stories: [])) { window, _, drawn in
+            #expect(!drawn.isDrawn(Self.review), "The quiet Reviews lane showed Sam's pull request")
+            order.revealedCard = Self.review
+            try await until("the Reviews lane to open for Sam's pull request") { drawn.isDrawn(Self.review) }
+            try await Self.pressUntil("Return to show its details") {
+                Self.press(.return, in: window)
+                return details.shown == Self.review
+            }
+            #expect(order.revealedCard == nil)
+        }
+    }
+
     /// Show Them asks for a card in a column you hid, a merged pull request's that names your work still to do: the column
     /// shows for the moment, so that the card is drawn there and takes the keyboard. What you hid stays hidden.
     @Test func aCardShowThemAsksForInAColumnYouHidShowsForTheMomentAndTakesTheKeyboard() async throws {
@@ -1767,9 +1793,37 @@ import Testing
         }
     }
 
-    /// With the Mac's keyboard navigation off too, Tab goes on from a card to a folded column's strip in its lane, as to a
-    /// card: Return there opens the column for the moment, with the keyboard on its first card in the lane, which keeps it
-    /// open until the keyboard leaves it. What you chose stays.
+    /// The Reviews lane folds to its line of counts while nothing in it needs you, as Sam's pull request that you approved
+    /// doesn't: Tab reaches the line as it does a card, with the Mac's keyboard navigation off too, and Return there shows
+    /// the lane, where Tab goes on to Sam's pull request.
+    @Test(.enabled(if: UserDefaults.standard.integer(forKey: "AppleKeyboardUIMode") & 2 == 0))
+    func tabReachesWhatTheReviewsLaneFolds() async throws {
+        let order = Self.withAReview(youApproved: true)
+        #expect(order.stage(of: Self.review)?.stage == .approved)
+        let details = Details()
+        try await Self.showing(order, details: details) { window, _, drawn in
+            #expect(!drawn.isDrawn(Self.review), "The quiet Reviews lane showed Sam's pull request")
+            // Tab goes to the Reviews lane's line first, above the draft's lane, and Return there shows the lane...
+            window.selectNextKeyView(nil)
+            try await Self.pressUntil("Return on the Reviews lane's line, which Tab reached") {
+                if drawn.isDrawn(Self.review) { return true }
+                Self.press(.return, in: window)
+                return drawn.isDrawn(Self.review)
+            }
+            #expect(details.shown == nil, "Tab went to the draft's card")
+            // ...then to Sam's pull request in Approved, whose Return shows its details.
+            window.selectNextKeyView(nil)
+            try await Self.pressUntil("Return on Sam's pull request, which Tab reached next") {
+                Self.press(.return, in: window)
+                return details.shown == Self.review
+            }
+        }
+    }
+
+    /// With the Mac's keyboard navigation off too, Tab goes to a folded column's strip in its lane, as to a card: here Your
+    /// review's in the Reviews lane, first, as Sam's review is in no mission of yours. Return there opens the column for the
+    /// moment, with the keyboard on its first card in the lane, which keeps it open until the keyboard leaves it. What you
+    /// chose stays.
     @Test(.enabled(if: UserDefaults.standard.integer(forKey: "AppleKeyboardUIMode") & 2 == 0))
     func tabReachesAFoldedColumnsStripWhereReturnOpensItOnItsFirstCard() async throws {
         let order = Self.withAReview()
@@ -1777,8 +1831,7 @@ import Testing
         let details = Details()
         try await Self.showing(order, details: details) { window, host, drawn in
             #expect(!drawn.isDrawn(Self.review))
-            // Tab to the card, then on.
-            window.selectNextKeyView(nil)
+            // Tab to Your review's strip in Reviews, above your card's lane.
             window.selectNextKeyView(nil)
             // Nothing else opens Your review, which you folded.
             try await Self.pressUntil("Return on Your review's strip, which Tab went to, to open it") {

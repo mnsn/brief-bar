@@ -249,8 +249,12 @@ final class PullRequestOrderFacts {
             sessions: tasks.compactMap(session),
             since: state.isOpen ? item?.since ?? pr.createdAt : pr.closedAt ?? item?.since
         )
-        // Someone else's asks for its own reviews: its stage's menu says whose it is.
-        if record.role != .author { facts.author = pr.author.firstName }
+        // Someone else's asks for its own reviews: its stage's menu says whose it is. One you approved, with or without
+        // suggestions, stays in Approved until it merges, unless something brings it back to you.
+        if record.role != .author {
+            facts.author = pr.author.firstName
+            facts.youApproved = pr.reviewer(me)?.vote.isApproval == true
+        }
         let sentInChat = item.flatMap { item in
             item.pendingEvents.contains { $0.kind == .sentInChat } ? item.chatSource.map(sent) : nil
         }

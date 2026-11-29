@@ -45,8 +45,9 @@ import Testing
               - !4105 “Prototype one-click checkout” in shop-web: Nobody's asked to review it yet (You set it 2h ago)
               - !4099 “Log slow database queries” in infra: 0 of 2 approvals
               - !4115 “Add an order cancellation endpoint” in payments-api: Not approved yet
-            - Approved (1):
+            - Approved (2):
               - !4088 “Show delivery estimates on the product page” in shop-web: Maria approved it · Copilot is writing it · build failed
+              - !4108 “Fix the shipping label layout” in shop-web: You approved it
             - Can merge (1):
               - !4093 “Add dark mode to the account page” in shop-web: Completing automatically
             - Waits (1):

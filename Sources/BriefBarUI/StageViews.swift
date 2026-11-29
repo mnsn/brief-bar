@@ -36,14 +36,49 @@ extension PullRequestStage {
     }
 }
 
-/// A stage, as a pill: its symbol and name in its color, on its color, with ⌄ where a click opens its menu. Only how it
-/// looks: `PullRequestStagePill` opens the menu, and a row that's a button puts the menu over it (`stageControls`).
+extension StageReading {
+    /// Its stage's color, but Waits' gray for someone else's that waits for its author's changes (`waitsForItsAuthor`),
+    /// which isn't your work in progress.
+    package var nsColor: NSColor {
+        waitsForItsAuthor ? PullRequestStage.waits.nsColor : stage.nsColor
+    }
+
+    package var color: Color { Color(nsColor: nsColor) }
+
+    /// Its color for words, gray where `color` is.
+    package var textColor: Color {
+        waitsForItsAuthor ? PullRequestStage.waits.textColor : stage.textColor
+    }
+}
+
+extension PullRequestOrder {
+    /// The color a mission's graph draws a pull request in, on By Mission and the Map: its stage's, gray for someone else's
+    /// that waits for its author's changes (`StageReading.color`), as `drawnStage(of:)` tells it; nil for one with none.
+    package func drawnColor(of step: OrderStep) -> Color? {
+        stage(of: step.ref)?.color ?? drawnStage(of: step)?.color
+    }
+}
+
+/// A stage, as a pill: its symbol and name in its color, on its color, with ⌄ where a click opens its menu; a pull
+/// request's in its reading's color, gray for someone else's that waits for its author's changes. Only how it looks:
+/// `PullRequestStagePill` opens the menu, and a row that's a button puts the menu over it (`stageControls`).
 package struct StagePillLabel: View {
     private let stage: PullRequestStage
+    private let color: Color
+    private let textColor: Color
     private let opensMenu: Bool
 
     package init(_ stage: PullRequestStage, opensMenu: Bool = true) {
         self.stage = stage
+        color = stage.color
+        textColor = stage.textColor
+        self.opensMenu = opensMenu
+    }
+
+    package init(_ reading: StageReading, opensMenu: Bool = true) {
+        stage = reading.stage
+        color = reading.color
+        textColor = reading.textColor
         self.opensMenu = opensMenu
     }
 
@@ -60,12 +95,12 @@ package struct StagePillLabel: View {
         }
         .font(size: 10.5, weight: .semibold)
         .lineLimit(1)
-        .foregroundStyle(stage.textColor)
+        .foregroundStyle(textColor)
         .padding(.leading, 5)
         .padding(.trailing, opensMenu ? 5 : 6)
         .padding(.vertical, 1.5)
-        .background(Capsule().fill(stage.color.opacity(0.17)))
-        .overlay(Capsule().strokeBorder(stage.color.opacity(0.7), lineWidth: 1))
+        .background(Capsule().fill(color.opacity(0.17)))
+        .overlay(Capsule().strokeBorder(color.opacity(0.7), lineWidth: 1))
         .fixedSize()
     }
 }
@@ -96,7 +131,7 @@ package struct PullRequestStagePill: View {
             Menu {
                 StageMenuItems(ref: ref, order: order, now: now)
             } label: {
-                StagePillLabel(reading.stage)
+                StagePillLabel(reading)
             }
             .labelMenuStyle()
             .fixedSize()

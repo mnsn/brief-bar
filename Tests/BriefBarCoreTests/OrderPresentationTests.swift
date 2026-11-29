@@ -197,6 +197,8 @@ import Testing
         let counts = OrderMap.undrawn(page, in: [ordered])
 
         #expect(counts.inNoMission == 2 && counts.notInOrder == 1)
+        // Others' in none of your missions are in the Map's Reviews band.
+        #expect(OrderMap.undrawn(page, in: [ordered], reviews: [Self.pr(4200)]) == (inNoMission: 1, notInOrder: 1))
         // A mission too big for the Map shows its list, which has the ones stacked with it.
         let big = Self.mission(
             (1...31).map { Self.step(Self.pr(5000 + $0), .anyTime) }, attached: [Self.step(Self.pr(4103), .notInOrder)]

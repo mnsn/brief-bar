@@ -9,11 +9,12 @@ import Foundation
 // goes to Azure DevOps, whose backlog keeps its order, and no stage, slot, count or agent's answer changes for it.
 
 /// Whose order a lane's is: a story's, for the story's own lane and for the lane of a mission for that story, so that its
-/// work keeps your order once its first pull request makes it a mission; a mission's; that of the lane of what's in no
-/// mission; or, with Lanes: None, that of the one lane.
+/// work keeps your order once its first pull request makes it a mission; a mission's; that of the Reviews lane; that of the
+/// lane of what's in no mission; or, with Lanes: None, that of the one lane.
 public enum LaneOrderKey: Hashable, Sendable, CustomStringConvertible {
     case story(ItemRef)
     case mission(MissionKey)
+    case reviews
     case notInAMission
     case all
 
@@ -24,17 +25,19 @@ public enum LaneOrderKey: Hashable, Sendable, CustomStringConvertible {
         case .mission(.story(let ref)): self = .story(ref)
         case .mission(let key): self = missions.first { $0.key == key }?.story.map { .story($0.ref) } ?? .mission(key)
         case .story(let ref): self = .story(ref)
+        case .reviews: self = .reviews
         case .notInAMission: self = .notInAMission
         case .all: self = .all
         }
     }
 
-    /// `story/workItem/contoso/5101`, `mission/plan/<id>`, `none`, `all`: what the preferences keep. A work item's and a
-    /// pull request's carry their organization, as their numbers are unique only within it.
+    /// `story/workItem/contoso/5101`, `mission/plan/<id>`, `reviews`, `none`, `all`: what the preferences keep. A work
+    /// item's and a pull request's carry their organization, as their numbers are unique only within it.
     public var description: String {
         switch self {
         case .story(let ref): "story/\(ref.description)"
         case .mission(let key): "mission/\(key.description)"
+        case .reviews: "reviews"
         case .notInAMission: "none"
         case .all: "all"
         }
@@ -43,6 +46,7 @@ public enum LaneOrderKey: Hashable, Sendable, CustomStringConvertible {
     /// The key a description names, checked as when it was made: nil for anything else.
     public init?(_ description: String) {
         switch description {
+        case "reviews": self = .reviews
         case "none": self = .notInAMission
         case "all": self = .all
         default:
@@ -64,7 +68,7 @@ public enum LaneOrderKey: Hashable, Sendable, CustomStringConvertible {
         switch self {
         case .story(let ref): kinds.contains(ref.kind)
         case .mission(let key): !key.kinds.isDisjoint(with: kinds)
-        case .notInAMission, .all: false
+        case .reviews, .notInAMission, .all: false
         }
     }
 }

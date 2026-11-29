@@ -550,6 +550,12 @@ package struct WorkMapView: View {
                     .font(size: 15, weight: .semibold)
                     .padding(.horizontal, 4)
                     .accessibilityAddTraits(.isHeader)
+            case .reviews:
+                Text(BoardText.reviews)
+                    .font(size: 15, weight: .semibold)
+                    .padding(.horizontal, 4)
+                    .help(BoardText.reviewsHelp)
+                    .accessibilityAddTraits(.isHeader)
             case .all:
                 EmptyView()
             }
@@ -2010,12 +2016,14 @@ struct WorkMapNodeView: View {
         item.workItem.map { !$0.isYours } ?? false
     }
 
-    /// Dimmed while another is lit up; faded for another band's, for someone else's work item, or for a pull request the
-    /// search shows as related to what it found.
+    /// Dimmed while another is lit up; faded for another band's, for someone else's work item, for a pull request the
+    /// search shows as related to what it found, or for someone else's you approved, as its card on the Board is.
     private var opacity: Double {
         if isDimmed { return 0.45 }
         if elsewhere != nil || isOthers { return 0.6 }
-        return item.card.map { editor.content.related.contains($0.ref) } == true ? 0.55 : 1
+        guard case .card(.pullRequest(let card)) = item else { return 1 }
+        if editor.content.related.contains(card.ref) { return 0.55 }
+        return card.reading.youApprovedIt ? 0.6 : 1
     }
 
     /// A card's click shows its details, as a work item's does; a step's takes the focus, which lights up what it's joined
@@ -2061,10 +2069,12 @@ struct WorkMapNodeView: View {
         }
     }
 
+    /// A pull request's stage's color, gray for someone else's that waits for its author's changes (`StageReading.color`);
+    /// a task's column's; green for a step or a work item once done.
     private var color: Color {
         switch item {
         case .card(.pullRequest(let card)):
-            card.stage.color
+            card.reading.color
         case .card(.work(let task)):
             switch task.column {
             case .toStart: .secondary
@@ -2085,7 +2095,7 @@ struct WorkMapNodeView: View {
         case .card(.pullRequest(let card)):
             let described = order.describe(card.ref)
             HStack(spacing: 7) {
-                OrderNodeMark(card.step?.standing.marker ?? .none, stage: card.stage)
+                OrderNodeMark(card.step?.standing.marker ?? .none, color: card.reading.color)
                 VStack(alignment: .leading, spacing: 1) {
                     // What doesn't fit gives way: its author's first name first, then its other words; never its number or
                     // its author's avatar.
@@ -2100,6 +2110,13 @@ struct WorkMapNodeView: View {
                         .truncationMode(.tail)
                 }
                 Spacer(minLength: 0)
+                // Approved's seal on someone else's you approved, as its card on the Board wears it.
+                if card.reading.youApprovedIt {
+                    Image(systemName: PullRequestStage.approved.symbol)
+                        .font(size: 10, weight: .bold)
+                        .foregroundStyle(PullRequestStage.approved.color)
+                        .accessibilityHidden(true)
+                }
                 if let worker = order.sessionsWorking(on: card.ref).lazy.compactMap(order.describe).first {
                     Image(systemName: "waveform.path.ecg")
                         .font(size: 9, weight: .semibold)

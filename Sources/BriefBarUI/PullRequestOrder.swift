@@ -1922,9 +1922,17 @@ package final class PullRequestOrder: ObservableObject {
     }
 
     /// The Board, Up Next and each mission's next steps, for a page of these kinds, with its lanes as you chose them, or
-    /// these, and the pull requests you chose for Up Next's slots first.
-    package func board(kinds: Set<ItemRef.Kind>, lanes: BoardLanes? = nil) -> PullRequestBoard {
-        PullRequestBoard.make(stages: stages, missions: missions, kinds: kinds, lanes: lanes ?? self.lanes, picks: picks)
+    /// these, and the pull requests you chose for Up Next's slots first. Someone else's that asks nothing of you, which
+    /// has no card, still has the Undo of your change to it in the Reviews lane.
+    /// - Parameter reviewed: for pictures, others' to leave off, as once you finished reviewing them.
+    package func board(
+        kinds: Set<ItemRef.Kind>, lanes: BoardLanes? = nil, reviewed: Set<ItemRef> = []
+    ) -> PullRequestBoard {
+        PullRequestBoard.make(
+            stages: reviewed.isEmpty ? stages : stages.filter { !reviewed.contains($0.key) }, missions: missions,
+            kinds: kinds, lanes: lanes ?? self.lanes, picks: picks,
+            theirs: Set(stageFacts.filter { !$0.value.isYours }.keys)
+        )
     }
 
     /// The pull requests of `kinds` the board has a card for, as `board(kinds:)` does, without making it.

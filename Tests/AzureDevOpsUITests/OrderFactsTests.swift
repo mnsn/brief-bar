@@ -609,7 +609,7 @@ import Testing
         #expect(stage(4060) == "In progress: Waiting for Sam's changes")
         #expect(stage(4091) == "Waits for another PR: After !4102")
         #expect(stage(4085) == "Merged: Merged")
-        #expect(stage(4108) == nil)
+        #expect(stage(4108) == "Approved: You approved it")
         let prototype = try #require(order.stage(of: DemoPullRequestOrder.oneClickCheckout))
         #expect(prototype.stage == .teammateReview && prototype.why == .findReviewer)
         #expect(prototype.mark?.at == store.now.addingTimeInterval(-2 * 3_600))
@@ -785,9 +785,11 @@ import Testing
             }
             return record
         }
-        // Approved, with nothing since: nothing on it is yours.
+        // Approved, with nothing since: it stays in Approved, which you approved, until it merges.
         Self.tell(order, [record(.approved)])
-        #expect(order.stage(of: ref) == nil)
+        let approved = try #require(order.stage(of: ref))
+        #expect(approved.stage == .approved && approved.youApprovedIt && approved.isOnBoard)
+        #expect(StageText.why(approved, name: { _ in nil }) == "You approved it")
 
         // Priya pushes since: it's yours to review again.
         Self.tell(order, [record(.approved, pushed: true)])
@@ -893,12 +895,13 @@ import Testing
         #expect(waiting.stage == .inProgress && !waiting.isSetByYou)
         #expect(StageText.why(waiting, name: { _ in nil }) == "Waiting for Priya's changes")
 
-        // Approving instead leaves nothing for you on it.
+        // Approving instead puts it in Approved, until it merges.
         let other = PRKey("Contoso", 4089).linkRef
         Self.tell(order, [Self.record(4089, role: .reviewer, author: Self.priya, reviewers: reviewers(.none, sam: .none))])
         order.finishedReview(other)
         Self.tell(order, [Self.record(4089, role: .reviewer, author: Self.priya, reviewers: reviewers(.approved, sam: .none))])
-        #expect(order.stage(of: other) == nil)
+        let approved = try #require(order.stage(of: other))
+        #expect(approved.stage == .approved && approved.youApprovedIt && approved.isOnBoard && !approved.isSetByYou)
     }
 
     /// Pre-review is a review: it writes nothing.

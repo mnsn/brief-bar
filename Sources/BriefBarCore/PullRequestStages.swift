@@ -12,7 +12,8 @@ public enum PullRequestStage: String, Codable, Sendable, CaseIterable {
     case yourReview
     /// Others review it next.
     case teammateReview
-    /// Yours: the reviewers it requires approved, as Azure DevOps counts them, but it can't complete yet.
+    /// Yours: the reviewers it requires approved, as Azure DevOps counts them, but it can't complete yet; someone else's that
+    /// you approved, until it merges.
     case approved
     /// Azure DevOps says it's ready to complete, and BriefBar saw everything its order puts before it merge.
     case canMerge
@@ -198,13 +199,16 @@ public struct StageFacts: Equatable, Sendable {
     /// When its source read what it says of it, when it says: a stage set since, such as by a session that read it again
     /// itself, isn't ended by its votes or its commit until its source reads it again (`StageRules.stands`).
     public var readAt: Date?
+    /// Someone else's that you approved, with or without suggestions: it stays in Approved until it merges, unless it asks
+    /// for your review again, as new commits since your vote do.
+    public var youApproved: Bool
 
     public init(
         role: Role, state: PullRequestState = .open, failure: String? = nil, changesWanted: String? = nil, asksYou: String? = nil,
         isReady: Bool = false, autoComplete: Bool = false, isApproved: Bool? = false, approvedBy: String? = nil,
         leftAfterReviews: String? = nil, waitingFor: String? = nil, pendingReviewers: String? = nil, othersVoted: Bool = false,
         youWantChanges: String? = nil, votes: String = "", commit: String? = nil, sessions: [StageSession] = [], since: Date? = nil,
-        lastActivity: Date? = nil, isListed: Bool = true, author: String? = nil, readAt: Date? = nil
+        lastActivity: Date? = nil, isListed: Bool = true, author: String? = nil, readAt: Date? = nil, youApproved: Bool = false
     ) {
         self.role = role
         self.state = state
@@ -228,6 +232,7 @@ public struct StageFacts: Equatable, Sendable {
         self.isListed = isListed
         self.author = author
         self.readAt = readAt
+        self.youApproved = youApproved
     }
 
     public var isYours: Bool { role == .author }
@@ -405,6 +410,9 @@ public struct StageReading: Equatable, Sendable {
     /// Yours, in Teammate's review: since when it has waited, as Follow up next counts it, since anything last happened on
     /// it (`StageFacts.lastActivity`) or since you set it there, whichever came later.
     public var followUpSince: Date?
+    /// Whether you opened it. Someone else's goes in the Board's Reviews lane where none of your missions has it, shows
+    /// gray while it waits for its author's changes, which isn't your work in progress, and faded once you approved it.
+    public var isYours = true
 
     public init(
         stage: PullRequestStage, why: StageWhy, since: Date? = nil, mark: StageMark? = nil, replaced: StageMark? = nil,
@@ -454,6 +462,14 @@ public struct StageReading: Equatable, Sendable {
     /// Whether Let BriefBar Decide applies: to what you set, while it shows, or a session's Your review that followed it
     /// shows in its place (`followed`).
     public var canLetBriefBarDecide: Bool { isSetByYou || followed != nil }
+
+    /// Someone else's in In progress, as you want changes on it or it was set there: what's left is its author's, which
+    /// isn't your work in progress, so it shows gray, Waits' color, rather than In progress's.
+    public var waitsForItsAuthor: Bool { !isYours && stage == .inProgress }
+
+    /// Someone else's that you approved, in Approved until it merges, or until someone asks you to review it again: it
+    /// shows faded, with Approved's seal, as it needs nothing more of you.
+    public var youApprovedIt: Bool { !isYours && stage == .approved }
 
     /// Whether two readings of a pull request, or none, say the same, whatever names the missions they name: a rename, or
     /// Apple Intelligence's name, changes only their words, not its stage.
@@ -508,6 +524,8 @@ public enum StageWhy: Equatable, Sendable {
     case waitingFor(String)
     /// "Waiting for Sam's changes".
     case authorChanges(String)
+    /// Someone else's that you approved: "You approved it".
+    case youApproved
     /// Someone else's that you finished reviewing.
     case finishedReview
 
@@ -564,8 +582,8 @@ public enum StageRules {
     ///   - setters: what the sessions that set them do now, as the sources list them, on it or not (`stands`).
     ///   - reached: how far it got, for yours, as BriefBar kept it (`reached(kept:ended:)`): nil for one that got no further
     ///     than In progress, or that BriefBar hasn't seen before.
-    /// - Returns: nil for one that isn't on your board, such as someone else's you approved, or one closed without merging.
-    ///   On yours, its flags too.
+    /// - Returns: nil for one that isn't on your board, such as someone else's that nobody asks you to review, or one
+    ///   closed without merging. On yours, its flags too.
     public static func reading(
         facts: StageFacts, sessions: [StageSession], marks: [StageMark], order: StageOrder, setters: [ItemRef: StageSession] = [:],
         reached: StageReach? = nil
@@ -573,6 +591,7 @@ public enum StageRules {
         guard var reading = decided(
             facts: facts, sessions: sessions, marks: marks, order: order, setters: setters, reached: reached
         ) else { return nil }
+        reading.isYours = facts.isYours
         if facts.isYours, facts.state.isOpen {
             reading.flags = flags(facts: facts, sessions: sessions, for: reading, setters: setters)
             if reading.stage == .teammateReview {
@@ -623,6 +642,7 @@ public enum StageRules {
             if let changes = facts.youWantChanges {
                 return StageReading(stage: .inProgress, why: .authorChanges(changes), since: facts.since)
             }
+            if facts.youApproved { return StageReading(stage: .approved, why: .youApproved, since: facts.since) }
             return nil
         }
         return worked(facts: facts, sessions: sessions, reached: reached, order: order)
@@ -1017,6 +1037,7 @@ public enum StageText {
              .authorChanges(let words), .orderHolds(let words):
             return words
         case .approvedBy(let names): return "\(names) approved it"
+        case .youApproved: return "You approved it"
         case .awaitsYourReview: return "Waiting for your review"
         case .finished(let session): return "\(called(session, name: name)) finished"
         case .preReviewing(let session): return "\(called(session, name: name)) is pre-reviewing it"

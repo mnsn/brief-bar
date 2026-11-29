@@ -583,6 +583,38 @@ import Testing
         #expect(map.loose.map(Self.name) == ["!4101"])
     }
 
+    /// Teammates' pull requests in none of your missions have the Reviews band, first. A step joined to one of yours as near
+    /// as to theirs goes in your band, however many of theirs, and so does what follows it; one joined only to theirs goes in
+    /// the Reviews band, with them.
+    @Test func aStepJoinedToYoursAsNearAsToATeammatesGoesInYourBand() throws {
+        let retries = Steps.mission([Steps.step(4101, .next, place: 1)])
+        let stages: [Int: StageReading] = [
+            4101: Steps.reading(.inProgress, .draft, at: 1),
+            4300: Steps.theirs(.yourReview, .asked("Alex asked you"), at: 1),
+            4301: Steps.theirs(.yourReview, .asked("Sam asked you"), at: 1),
+        ]
+        let board = Steps.board(stages, missions: [retries])
+        let told = Self.edits(
+            steps: [(1, "Load test retries"), (2, "Enable retries in production"), (3, "Check the rounding"), (4, "Try Sam's fix")],
+            lines: [
+                (Self.node(4101), .step(Self.id(1))), (Self.node(4300), .step(Self.id(1))), (.step(Self.id(1)), .step(Self.id(2))),
+                (Self.node(4101), .step(Self.id(3))), (Self.node(4300), .step(Self.id(3))), (Self.node(4301), .step(Self.id(3))),
+                (Self.node(4301), .step(Self.id(4))),
+            ]
+        )
+        let map = WorkMap(board, missions: [retries], state: MapEdits.merged([told], now: Self.day))
+
+        #expect(map.bands.map(\.lane.kind) == [.reviews, .mission(retries.key)])
+        #expect([1, 2, 3, 4].map { map.band(of: .step(Self.id($0))) }
+            == [.mission(retries.key), .mission(retries.key), .mission(retries.key), .reviews])
+        // Each band shows, dimmed and naming the other, what its own are joined to there.
+        let ghosts = { (band: WorkMap.Band) in
+            Set((band.graph?.nodes ?? []).filter { $0.elsewhere != nil }.map { "\(Self.name($0.item)) in \($0.elsewhere == .reviews ? "Reviews" : "mine")" })
+        }
+        #expect(ghosts(map.bands[0]) == ["Load test retries in mine", "Check the rounding in mine"])
+        #expect(ghosts(map.bands[1]) == ["!4300 in Reviews", "!4301 in Reviews"])
+    }
+
     /// A feature as it usually goes: three flows of pull requests that wait for each other, then tests that wait for all of
     /// them, and what waits for those, to the announcement; and another feature beside it. Lines run only from what holds
     /// each, though more was said; By Mission each band shows what its own wait for elsewhere; All shows the two graphs, their

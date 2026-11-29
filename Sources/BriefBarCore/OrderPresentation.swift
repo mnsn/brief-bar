@@ -310,8 +310,11 @@ extension OrderMap {
     /// Of the pull requests a page lists, how many the Map doesn't draw: those in no mission, and those stacked with a
     /// mission's pull requests but not in its order, which List shows under it. A mission too big for the Map shows its
     /// list instead, with them all.
-    public static func undrawn(_ refs: [ItemRef], in missions: [OrderMission]) -> (inNoMission: Int, notInOrder: Int) {
-        var shown: Set<ItemRef> = []
+    /// - Parameter reviews: those its Reviews band draws, others' in none of your missions (`ReviewsBand`).
+    public static func undrawn(
+        _ refs: [ItemRef], in missions: [OrderMission], reviews: Set<ItemRef> = []
+    ) -> (inNoMission: Int, notInOrder: Int) {
+        var shown = reviews
         for mission in missions {
             shown.formUnion(mission.steps.map(\.ref))
             if mission.steps.count > mostPullRequests { shown.formUnion((mission.attached + mission.sameStory).map(\.ref)) }
