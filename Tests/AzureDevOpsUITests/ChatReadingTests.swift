@@ -9,8 +9,8 @@ import Testing
 /// feature on. A stand-in replaces Notification Center here.
 @MainActor
 @Suite struct ChatReadingTests {
-    /// Notification Center as a stand-in, holding one link Dana sent, and any pull requests messages name only by their
-    /// titles, which notes how often it's watched.
+    /// Notification Center as a stand-in, holding one link Dana sent, any other links, and any pull requests messages name
+    /// only by their titles, which notes how often it's watched.
     @MainActor
     private final class StandIn {
         private(set) var watched = 0
@@ -19,9 +19,11 @@ import Testing
             app: "com.microsoft.teams2", sender: "Dana Whitfield", sentAt: Date(), notificationKey: "n7",
             conversation: "19:dana-and-you@unq.gbl.spaces", messageID: "1792317000000"
         )
+        let others: [ChatLink]
         let mentions: [PullRequestMention]
 
-        init(mentions: [PullRequestMention] = []) {
+        init(linking others: [ChatLink] = [], mentions: [PullRequestMention] = []) {
+            self.others = others
             self.mentions = mentions
         }
 
@@ -29,11 +31,11 @@ import Testing
             let database = URL(fileURLWithPath: "/nonexistent/db")
             return ChatReading(database: database) { [self] onChange in
                 watched += 1
-                let link = link
+                let links = [link] + others
                 let mentions = mentions
                 return ChatLinkMonitor(
                     database: database, deliverOn: .main,
-                    scan: { _ in ChatLinkMonitor.Snapshot(access: .granted, links: [link], mentions: mentions) },
+                    scan: { _ in ChatLinkMonitor.Snapshot(access: .granted, links: links, mentions: mentions) },
                     onChange: onChange
                 )
             }
@@ -245,5 +247,26 @@ import Testing
         try? await Task.sleep(for: .milliseconds(300))
         #expect(settings.chatLinks.links.contains(linked))
         #expect(asked == 0)
+    }
+
+    /// A pull request listed by its title becomes the link once its notification links it, even as what reads as the same
+    /// message, so it stays once you watch more than one organization.
+    @Test func aTitleBecomesTheLinkOnceItsNotificationLinksIt() async {
+        let settings = settings(enabled: true, organizations: ["contoso"])
+        settings.addChatLinks([titled.link(in: "contoso")])
+        let linked = ChatLink(
+            link: PullRequestLink(organization: "contoso", project: "Shop", repository: "web", number: titled.number),
+            app: titled.app, sender: titled.sender, sentAt: titled.sentAt, notificationKey: titled.notificationKey,
+            conversation: titled.conversation, messageID: titled.messageID
+        )
+        let store = store(settings, reading: StandIn(linking: [linked]))
+        store.updateChatMonitor()
+        await waitUntil { settings.chatLinks.links.contains(linked) }
+        #expect(settings.chatLinks.links.contains(linked))
+        #expect(!settings.chatLinks.links.contains { $0.link.isByTitle })
+
+        settings.organizations = ["contoso", "fabrikam"]
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(settings.chatLinks.links.contains(linked))
     }
 }

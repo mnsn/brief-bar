@@ -377,14 +377,19 @@ public struct ChatLinkState: Sendable, Codable, Equatable {
     }
 
     /// Adds the links not known yet, and takes the newer message when an app replaced a notification with one
-    /// about the same pull request. Returns whether anything changed.
+    /// about the same pull request. A notification's link to a pull request is kept over its title, whichever came first
+    /// and whatever their messages: a title says less of it. Returns whether anything changed.
     @discardableResult
     public mutating func merge(_ found: [ChatLink]) -> Bool {
         var changed = false
         for link in found {
             if let index = links.firstIndex(where: { $0.id == link.id }) {
                 let known = links[index]
-                guard link.sentAt > known.sentAt || (link.sentAt == known.sentAt && link.messageID != known.messageID) else { continue }
+                if known.link.isByTitle != link.link.isByTitle {
+                    guard known.link.isByTitle else { continue }
+                } else {
+                    guard link.sentAt > known.sentAt || (link.sentAt == known.sentAt && link.messageID != known.messageID) else { continue }
+                }
                 links[index] = link
             } else {
                 links.append(link)

@@ -3441,8 +3441,9 @@ as you turn it on, in Settings › Pull Requests, it says what it reads.
 - They're searched for pull requests' titles too, as Azure DevOps titles a pull request's page,
   "Pull request 4217: Retry uploads with backoff": "pull request", its number and a colon, in any case
   (`PullRequestLink.titles`). That's all that Teams' notification has of a link pasted with its page's
-  title. A number the same notification also links counts once, as the link, and so does one it linked
-  before its app put another message in its place: that link stays as it was. A title doesn't say which
+  title. A number the same notification also links counts once, as the link, whichever came first: one it
+  linked before its app put another message in its place stays that link, and one listed by its title
+  becomes the link once the notification links it (`ChatLinkState.merge`). A title doesn't say which
   organization, project or repository the pull request is in, so it counts as a link to that number in
   the organization you watch, only while **Organizations** has just one (`PullRequestMention`), and is
   read there by its number, as a link is; with several, or none, it isn't listed.

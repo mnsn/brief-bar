@@ -462,6 +462,29 @@ private func waitFor(_ what: String, timeout: Duration = waitLimit, until condit
         #expect(state.links.first { $0.app == Chats.teams }?.messageID == "1700000120000")
     }
 
+    /// A notification's link to a pull request is kept over its title, whichever came first: even when the two read as
+    /// the same message, and when the title is in a newer one.
+    @Test func aLinkIsKeptOverItsTitle() {
+        var state = ChatLinkState()
+        let titled = PullRequestMention(
+            number: 7, app: Chats.teams, sender: "Dana Whitfield", sentAt: t(0), notificationKey: "chat-1",
+            messageID: "1700000000000", text: "Pull request 7: Retry uploads with backoff"
+        ).link(in: "contoso")
+        state.merge([titled])
+        var linked = link(7, key: "chat-1", at: t(0))
+        linked.messageID = "1700000000000"
+        let tookLink = state.merge([linked])
+        #expect(tookLink)
+        #expect(state.links == [linked])
+
+        var newer = titled
+        newer.sentAt = t(60)
+        newer.messageID = "1700000060000"
+        let tookTitle = state.merge([newer])
+        #expect(!tookTitle)
+        #expect(state.links == [linked])
+    }
+
     @Test func usesTheWatchedOrganizationsSpelling() {
         let canonical = ChatLinkState.canonical([link(7, organization: "CONTOSO"), link(8, organization: "fabrikam")], organizations: ["Contoso"])
         #expect(canonical.map(\.link.organization) == ["Contoso", "fabrikam"])

@@ -398,7 +398,8 @@ final class PRStore: ObservableObject {
     /// it, asking it about those it hasn't. One it says no about goes, and so does one in an organization you no longer
     /// watch, or no longer alone, even once its notification has; one it's still asking about stays as it is, listed if it
     /// was, while a message waiting to be asked about that can't be listed now isn't asked about. A number its
-    /// notification linked before the app put the message in its place stays that link, whatever the message says.
+    /// notification linked before the app put the message in its place stays that link, whatever the message says, and
+    /// one listed by its title becomes the link once its notification links it (`ChatLinkState.merge`).
     /// Returns whether the links changed.
     @discardableResult
     private func updateTitleLinks(adding links: [ChatLink] = []) -> Bool {
