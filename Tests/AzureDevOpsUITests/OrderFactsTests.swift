@@ -101,6 +101,11 @@ import Testing
         #expect(accountPage.status == PRGroup.ready.title && accountPage.open != nil && accountPage.show != nil)
         // Its details show only on a window's Pull Requests page.
         #expect(accountPage.show?() == false)
+        // Whose it is, where it isn't yours: one you review, and one Dana sent you.
+        #expect(accountPage.author == nil)
+        for number in [4110, 4113] {
+            #expect(order.describe(.pullRequest(organization: "contoso", number: number))?.author == "Jordan Lee", "!\(number)")
+        }
 
         facts.stop()
 

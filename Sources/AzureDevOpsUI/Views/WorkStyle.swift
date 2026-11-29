@@ -5,7 +5,7 @@ import BriefBarUI
 import SwiftUI
 
 // Colors and symbols for the Sprint and Pipelines pages, and the small pieces they share with the Pull
-// Requests page: avatars, chips and rings. The cards and the window's look are BriefBar's (WindowStyle).
+// Requests page: chips and rings. Avatars, the cards and the window's look are BriefBar's (Avatar, WindowStyle).
 
 /// Azure DevOps' three sections, as pages in a window, parts of a widget, or popovers.
 enum AzureDevOpsPage: String, CaseIterable {
@@ -247,66 +247,6 @@ extension PipelineStatus {
     var headlineColor: Color {
         latest?.status == .running && stages.contains(where: { $0.state == .waiting }) && !stages.contains(where: { $0.state == .running })
             ? TextTint.orange.color : latest?.status.textColor ?? TextTint.gray.color
-    }
-}
-
-/// A person's initials on a circle of a color that's always the same for them; a dashed circle for nobody.
-struct Avatar: View {
-    let name: String?
-    var size: CGFloat = 20
-    /// Rings the avatar in the accent color: it's you.
-    var isMe = false
-    @Environment(\.textScale) private var textScale
-
-    private static let palette: [Color] = [
-        Color(red: 0.36, green: 0.55, blue: 0.98), Color(red: 0.62, green: 0.42, blue: 0.95), Color(red: 0.93, green: 0.40, blue: 0.62),
-        Color(red: 0.97, green: 0.56, blue: 0.27), Color(red: 0.20, green: 0.70, blue: 0.68), Color(red: 0.35, green: 0.70, blue: 0.40),
-        Color(red: 0.48, green: 0.50, blue: 0.85), Color(red: 0.80, green: 0.50, blue: 0.30),
-    ]
-
-    var body: some View {
-        ZStack {
-            if let name, !name.isEmpty {
-                Circle().fill(Self.color(for: name).gradient)
-                Text(Self.initials(name))
-                    .font(size: size * 0.42, weight: .semibold, design: .rounded)
-                    .foregroundStyle(.white)
-            } else {
-                Circle()
-                    .strokeBorder(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-                Image(systemName: "person.fill")
-                    .font(size: size * 0.45)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        // As big as its initials, which follow the text size.
-        .frame(width: size * textScale, height: size * textScale)
-        .overlay {
-            if isMe {
-                Circle().strokeBorder(Color.accentColor, lineWidth: 1.5).padding(-2.5)
-            }
-        }
-        .help(name ?? "Unassigned")
-        .accessibilityLabel(name ?? "Unassigned")
-    }
-
-    /// "SR" for "Sam Rivera" and "Rivera, Sam"; parts that aren't words, such as "(Contractor)", don't count.
-    static func initials(_ name: String) -> String {
-        var words: [Substring]
-        if let comma = name.firstIndex(of: ",") {
-            words = name[name.index(after: comma)...].split(separator: " ") + name[..<comma].split(separator: " ")
-        } else {
-            words = name.split(separator: " ")
-        }
-        words = words.filter { $0.first?.isLetter == true }
-        let letters = [words.first, words.count > 1 ? words.last : nil].compactMap { $0?.first }
-        return String(letters).uppercased()
-    }
-
-    /// The same color for the same name, every time (Swift's `hashValue` changes between launches).
-    static func color(for name: String) -> Color {
-        let sum = name.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31) &+ $1.value }
-        return palette[Int(sum % UInt32(palette.count))]
     }
 }
 

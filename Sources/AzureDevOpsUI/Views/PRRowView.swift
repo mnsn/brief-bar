@@ -3,11 +3,12 @@ import BriefBarCore
 import BriefBarUI
 import SwiftUI
 
-/// One pull request, in four parts at most: an icon for why it's here, its title and how long ago it happened; why, and
-/// where, with Copilot's task on it and its links; what someone wrote, such as the comment that needs you; and one quiet
-/// line with its stage, where its order puts it, and what's left before you can complete it (`RowLines`). In Needs You, a
-/// dot marks what's new. Its ⋯ menu, ✨ Summarize, and Finished My Review in Your review, show while you're at it
-/// (`RowActivity`); what's done, and why it's in its stage, are in its details and its pill's menu.
+/// One pull request, in four parts at most: an icon for why it's here, its title, its author's avatar and first name where
+/// it isn't yours (`AuthorTag`), and how long ago it happened; why, and where, with Copilot's task on it and its links; what
+/// someone wrote, such as the comment that needs you; and one quiet line with its stage, where its order puts it, and what's
+/// left before you can complete it (`RowLines`). In Needs You, a dot marks what's new. Its ⋯ menu, ✨ Summarize, and
+/// Finished My Review in Your review, show while you're at it (`RowActivity`); what's done, and why it's in its stage, are in
+/// its details and its pill's menu.
 struct PRRowView: View {
     let item: PRSnapshot
     let now: Date
@@ -128,6 +129,11 @@ struct PRRowView: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 4)
+                    // Whose it is, where it isn't yours: its title gives way first.
+                    if item.role != .author {
+                        AuthorTag(item.author)
+                            .fixedSize()
+                    }
                     if isNew {
                         Circle()
                             .fill(.tint)
@@ -231,7 +237,10 @@ struct PRRowView: View {
     }
 
     private var accessibilityValue: String {
-        var parts = [isNew ? "New" : nil, item.repository, item.detail].compactMap { $0 }
+        // Whose it is, where it isn't yours and its details don't say so already, as "By Jordan Lee" does.
+        let by = item.role == .author || item.detail?.contains(AuthorTag.spoken(item.author)) == true
+            ? nil : AuthorTag.spoken(item.author)
+        var parts = [isNew ? "New" : nil, by, item.repository, item.detail].compactMap { $0 }
         if let stage, let ordering { parts.append(StageWords.spoken(stage, order: ordering, now: now)) }
         if let sentence = order?.sentence { parts.append(sentence) }
         if let readiness = item.readiness, !readiness.items.isEmpty { parts += readiness.lines }

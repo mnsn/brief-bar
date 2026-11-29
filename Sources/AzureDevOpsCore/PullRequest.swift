@@ -1,3 +1,4 @@
+import BriefBarCore
 import Foundation
 
 /// Identifies a pull request: its number is unique within its organization. Azure DevOps ignores the letter case of an
@@ -80,15 +81,7 @@ public struct Person: Sendable, Codable, Hashable {
     }
 
     /// "Sam" from "Sam Rivera", for compact lines.
-    public var firstName: String {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        // Names like "Rivera, Sam" put the first name last.
-        if let comma = trimmed.firstIndex(of: ",") {
-            let rest = trimmed[trimmed.index(after: comma)...].trimmingCharacters(in: .whitespaces)
-            if let first = rest.split(separator: " ").first { return String(first) }
-        }
-        return trimmed.split(separator: " ").first.map(String.init) ?? trimmed
-    }
+    public var firstName: String { PersonName.first(name) }
 }
 
 public struct Reviewer: Sendable, Codable, Hashable {

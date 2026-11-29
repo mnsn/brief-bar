@@ -84,6 +84,23 @@ import Testing
         #expect(services.stories.story(for: ref) != nil)
     }
 
+    /// What's told of a pull request you review says whose it is; of yours, it doesn't.
+    @Test func tellsWhosePullRequestsYouReviewAre() throws {
+        let services = AppServices(defaults: MemoryDefaults(), isDemo: true)
+        services.links.setOn(true)
+        let source = GitHubSource(services: services)
+        source.start()
+        defer { source.stop() }
+
+        let items = source.store.items
+        #expect(items.contains { $0.role == .reviewer } && items.contains { $0.role == .author })
+        for item in items {
+            let ref = ItemRef.gitHubPullRequest(repository: item.pullRequest.repository, number: item.pullRequest.number)
+            let told = try #require(services.links.describe(ref, by: .github))
+            #expect(told.author == (item.role == .reviewer ? item.pullRequest.author : nil), "#\(item.pullRequest.number)")
+        }
+    }
+
     @Test func showsNothingUntilStartedOrOnceStopped() {
         let source = demoSource()
         func expectNothing() {

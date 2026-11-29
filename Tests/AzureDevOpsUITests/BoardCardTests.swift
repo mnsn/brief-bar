@@ -1,6 +1,6 @@
 import AzureDevOpsCore
 import BriefBarCore
-import BriefBarUI
+@testable import BriefBarUI
 import CopilotTasks
 import Foundation
 import SwiftUI
@@ -180,6 +180,24 @@ import Testing
         }
     }
 
+    /// VoiceOver hears whose a teammate's pull request is first, by their full name, whether you review it or it was sent to
+    /// you; of yours, nothing.
+    @Test func voiceOverHearsWhoseItIsWhereItIsntYours() throws {
+        let ordering = try Self.ordering()
+        let reading = StageReading(stage: .yourReview, why: .asked("Alex asked you"))
+        var item = try Self.item(4097, group: .needsYou, headline: "Alex asked you to review")
+        func details() -> [String] {
+            PullRequestBoardCard.details(item, reading: reading, order: nil, ordering: ordering)
+        }
+
+        #expect(details() == ["Alex asked you to review", "shop-web"])
+        item.author = "Alex Kim"
+        for role in [PRRole.reviewer, .linked] {
+            item.role = role
+            #expect(details() == ["By Alex Kim", "Alex asked you to review", "shop-web"], "\(role)")
+        }
+    }
+
     /// Who set its stage wraps on a narrow card rather than cutting off ", after you", which says a session's replaced yours.
     @Test func whoSetItsStageWrapsOnANarrowCard() throws {
         let ordering = try Self.ordering(orders: [[4085, 4093]])
@@ -207,5 +225,59 @@ import Testing
             return NSHostingView(rootView: card.frame(width: 200).environmentObject(copilot).environmentObject(services)).fittingSize.height
         }
         #expect(height(replaced) > height(plain) + 8)
+    }
+
+    /// Whose a teammate's pull request is keeps clear of what its card wears in its corner, Next for Your next review: on a
+    /// narrow card, by the avatar alone, where the first name would go under it; with nothing there, by first name.
+    @Test func whoseItIsKeepsClearOfTheCornerOnANarrowCard() throws {
+        _ = NSApplication.shared
+        let ordering = try Self.ordering()
+        var item = try Self.item(4110, group: .needsYou, headline: "Jordan asked you to review")
+        let reading = StageReading(stage: .yourReview, why: .asked("Jordan asked you"))
+        let copilot = CopilotTasksStore(settings: AppSettings(defaults: MemoryDefaults()), mode: .demo, notifier: nil)
+        let services = AppServices(defaults: MemoryDefaults(), isDemo: false)
+        let width: CGFloat = 150
+        let next = CardCorner(marksApproved: false, badges: [
+            CardBadge(isFixNext: false, stage: .yourReview, slot: UpNextSlot.first(in: .yourReview), isPicked: false),
+        ])
+        // How far across the card its first line is drawn, in points.
+        func firstLine(_ corner: CardCorner?) throws -> CGFloat {
+            let card = PullRequestBoardCard(
+                item: item, card: BoardCard(ref: Self.ref(4110), reading: reading), order: nil, ordering: ordering,
+                now: Date(timeIntervalSince1970: 1_792_000_000)
+            )
+            let host = NSHostingView(rootView: card.frame(width: width).environment(\.cardCorner, corner)
+                .environmentObject(copilot).environmentObject(services))
+            let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: width, height: 300), styleMask: .borderless,
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer {
+                window.contentView = nil
+                window.close()
+            }
+            window.setContentSize(host.fittingSize)
+            host.layoutSubtreeIfNeeded()
+            let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: image)
+            let scale = CGFloat(image.pixelsWide) / host.bounds.width
+            // Its first line, above the title.
+            let rows = 0..<Int(16 * scale)
+            let drawn = (0..<image.pixelsWide).last { x in
+                rows.contains { y in (image.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 }
+            }
+            return CGFloat(try #require(drawn) + 1) / scale
+        }
+        let room = NSHostingView(rootView: CardCornerRoom().environment(\.cardCorner, next)).fittingSize.width
+        #expect(room > 20)
+
+        let yours = try firstLine(next)
+        item.role = .reviewer
+        item.author = "Bartholomew Lee"
+        let named = try firstLine(nil)
+        let cornered = try firstLine(next)
+        #expect(named > width - room, "Its first name, to \(named), would go under Next, from \(width - room)")
+        #expect(cornered <= width - room, "Its first line goes to \(cornered), under Next, from \(width - room)")
+        #expect(cornered > yours + 10, "Its avatar shows, to \(cornered), after its number, to \(yours)")
     }
 }

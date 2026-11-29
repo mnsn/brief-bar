@@ -372,7 +372,7 @@ final class PullRequestOrderFacts {
             ref: key.linkRef, label: "!\(key.number)", title: item.title,
             symbol: item.group == .done ? "arrow.triangle.merge" : "arrow.triangle.pull", color: item.rowColor,
             textColor: item.rowTextColor, state: item.group.state(showToReview: showToReview), status: item.group.title,
-            place: item.repository,
+            place: item.repository, author: item.role == .author ? nil : item.author,
             date: item.since,
             open: { [weak store] in
                 // As it is when you click it.

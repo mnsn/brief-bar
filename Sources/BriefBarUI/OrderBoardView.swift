@@ -2942,13 +2942,10 @@ private struct BoardCardView: View {
                     .allowsHitTesting(false)
             }
             .overlay(alignment: .topTrailing) {
-                if badges.count <= 1, marksApproved || !badges.isEmpty {
-                    HStack(spacing: 4) {
-                        if marksApproved { approvedSeal }
-                        if let badge = badges.first { badgeView(badge) }
-                    }
-                    .padding(7 * textScale)
-                    .allowsHitTesting(false)
+                if let corner {
+                    CardBadges(marksApproved: corner.marksApproved, badges: corner.badges)
+                        .padding(7 * textScale)
+                        .allowsHitTesting(false)
                 }
             }
             // Faded while it's only related to a card that matches My Work's search; the ring of the card you selected isn't.
@@ -3026,16 +3023,14 @@ private struct BoardCardView: View {
     }
 
     /// Its content, under the line of its own that two badges take, Fix next and Next, with Approved's seal where it wears
-    /// it: in the corner, where one stays, they would cover its number.
+    /// it: in the corner, where one stays, they would cover its number. Its content's first line keeps clear of what stays
+    /// in the corner (`CardCornerRoom`).
     private var withBadgeLine: some View {
         VStack(alignment: .leading, spacing: 4 * textScale) {
             if badges.count > 1 {
                 HStack(spacing: 4) {
                     Spacer(minLength: 0)
-                    if marksApproved { approvedSeal }
-                    ForEach(badges) { badge in
-                        badgeView(badge)
-                    }
+                    CardBadges(marksApproved: marksApproved, badges: badges)
                 }
                 // As far in as one in the corner.
                 .padding(.top, -2 * textScale)
@@ -3043,31 +3038,14 @@ private struct BoardCardView: View {
                 .allowsHitTesting(false)
             }
             content.view
+                .environment(\.cardCorner, corner)
         }
     }
 
-    /// Approved's seal, the ✓ that marks an approved card in a joined column, in its color. VoiceOver says its stage already.
-    private var approvedSeal: some View {
-        Image(systemName: PullRequestStage.approved.symbol)
-            .font(size: 11, weight: .bold)
-            .foregroundStyle(PullRequestStage.approved.color)
-            .accessibilityHidden(true)
-    }
-
-    /// Next, or Fix next, in its color, with ✎ where you chose it.
-    private func badgeView(_ badge: CardBadge) -> some View {
-        HStack(spacing: 2) {
-            if badge.isPicked {
-                Image(systemName: "pencil")
-            }
-            Text(badge.title)
-        }
-        .font(size: 10, weight: .bold)
-        .foregroundStyle(badge.stage.textColor)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 1.5)
-        .background(Capsule().fill(badge.stage.color.opacity(0.2)))
-        .help(badge.help)
+    /// What it wears in its corner, over its content: Approved's seal, where it wears it, and one badge at most.
+    private var corner: CardCorner? {
+        guard badges.count <= 1, marksApproved || !badges.isEmpty else { return nil }
+        return CardCorner(marksApproved: marksApproved, badges: badges)
     }
 
     /// Its tooltip: its name; that My Work's search shows it only as related to a card that matches; then what a click, a
@@ -3172,6 +3150,79 @@ package struct CardBadge: Equatable, Identifiable {
             ))
         }
         return badges
+    }
+}
+
+/// What a pull request's card on the Board wears in its top corner, over its content: Approved's seal, where it wears it,
+/// and one badge at most, as two take a line of their own. Its content's first line keeps clear of it (`CardCornerRoom`).
+package struct CardCorner: Equatable {
+    package var marksApproved: Bool
+    package var badges: [CardBadge]
+
+    package init(marksApproved: Bool, badges: [CardBadge]) {
+        self.marksApproved = marksApproved
+        self.badges = badges
+    }
+}
+
+private struct CardCornerKey: EnvironmentKey {
+    static let defaultValue: CardCorner? = nil
+}
+
+extension EnvironmentValues {
+    /// What the card a view is on wears in its top corner, over it: nil where it wears nothing there.
+    package var cardCorner: CardCorner? {
+        get { self[CardCornerKey.self] }
+        set { self[CardCornerKey.self] = newValue }
+    }
+}
+
+/// Room for what its card wears in its top corner, at the end of the card's first line, as wide as that and unseen: what
+/// the line says keeps clear of it, as a teammate's pull request's author does. Nothing where the card wears nothing there.
+package struct CardCornerRoom: View {
+    @Environment(\.cardCorner) private var corner
+
+    package init() {}
+
+    package var body: some View {
+        if let corner {
+            CardBadges(marksApproved: corner.marksApproved, badges: corner.badges)
+                .hidden()
+                // Its width alone: the line is no taller for it.
+                .frame(height: 0)
+        }
+    }
+}
+
+/// Approved's seal, the ✓ that marks an approved card in a joined column, in its color, where it wears it; then its
+/// badges, Fix next and Next, each in its color, with ✎ where you chose it. VoiceOver says its stage already.
+private struct CardBadges: View {
+    let marksApproved: Bool
+    let badges: [CardBadge]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if marksApproved {
+                Image(systemName: PullRequestStage.approved.symbol)
+                    .font(size: 11, weight: .bold)
+                    .foregroundStyle(PullRequestStage.approved.color)
+                    .accessibilityHidden(true)
+            }
+            ForEach(badges) { badge in
+                HStack(spacing: 2) {
+                    if badge.isPicked {
+                        Image(systemName: "pencil")
+                    }
+                    Text(badge.title)
+                }
+                .font(size: 10, weight: .bold)
+                .foregroundStyle(badge.stage.textColor)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 1.5)
+                .background(Capsule().fill(badge.stage.color.opacity(0.2)))
+                .help(badge.help)
+            }
+        }
     }
 }
 

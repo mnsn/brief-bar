@@ -255,8 +255,8 @@ struct OrderMapGrid: View {
     }
 }
 
-/// A pull request's node in the Map: its mark, its number and a short title, in its stage's color, or its status's without
-/// one. A click does what clicking its row does.
+/// A pull request's node in the Map: its mark, its number, with its author's avatar and first name where it isn't yours,
+/// and a short title, in its stage's color, or its status's without one. A click does what clicking its row does.
 struct OrderMapNode: View {
     let step: OrderStep
     /// How its source shows it, when one that's on lists it.
@@ -290,16 +290,10 @@ struct OrderMapNode: View {
             HStack(spacing: 7) {
                 OrderNodeMark(step.standing.marker, stage: stage)
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 3) {
-                        Text(step.ref.shortOrderLabel)
-                            .font(size: 11, weight: .semibold)
-                            .monospacedDigit()
-                        if step.isYours {
-                            Image(systemName: "pencil")
-                                .font(size: 9, weight: .semibold)
-                                .foregroundStyle(.secondary)
-                                .accessibilityHidden(true)
-                        }
+                    // Its author's first name gives way where it doesn't fit; never its number or their avatar.
+                    ViewThatFits(in: .horizontal) {
+                        label(named: true)
+                        label(named: false)
                     }
                     Text(item?.title ?? OrderText.capsule(step) ?? "")
                         .font(size: 10.5)
@@ -332,11 +326,38 @@ struct OrderMapNode: View {
         }
         .accessibilityLabel([step.ref.shortOrderLabel, item?.title].compactMap { $0 }.joined(separator: " "))
         .accessibilityValue(
-            ([item?.status, stageWords?.spoken, OrderText.sentence(of: step, names: names), elsewhere].compactMap { $0 } + workerLines)
+            ([by, item?.status, stageWords?.spoken, OrderText.sentence(of: step, names: names), elsewhere].compactMap { $0 }
+                + workerLines)
                 .joined(separator: ", ")
         )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .missionActions(step.ref, context: menu)
+    }
+
+    /// Its number, ✎ where your change decides where it stands, and, where it isn't yours, its author's avatar, with their
+    /// first name where `named`.
+    private func label(named: Bool) -> some View {
+        HStack(spacing: 3) {
+            Text(step.ref.shortOrderLabel)
+                .font(size: 11, weight: .semibold)
+                .monospacedDigit()
+                .fixedSize()
+            if step.isYours {
+                Image(systemName: "pencil")
+                    .font(size: 9, weight: .semibold)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            if let author = item?.author {
+                AuthorTag(author, size: 10.5, showsName: named)
+                    .padding(.leading, 1)
+            }
+        }
+    }
+
+    /// Whose it is, where it isn't yours: "By Jordan Lee".
+    private var by: String? {
+        item?.author.map(AuthorTag.spoken)
     }
 
     /// Whether clicking it can show it or open it, as its placeholder row's click can: a source that's on lists it, or it's
@@ -346,7 +367,7 @@ struct OrderMapNode: View {
     }
 
     private var help: String {
-        ([[step.ref.fullOrderLabel, item?.title].compactMap { $0 }.joined(separator: " "), item?.status, stageWords?.shown,
+        ([[step.ref.fullOrderLabel, item?.title].compactMap { $0 }.joined(separator: " "), by, item?.status, stageWords?.shown,
           OrderText.sentence(of: step, names: names), elsewhere]
             .compactMap { $0 } + workerLines)
             .joined(separator: "\n")

@@ -125,11 +125,12 @@ private struct StoriesNeedShowLinks: View {
     }
 }
 
-/// A pull request's card on the Board: its number and title, on two lines at most; why it's in its stage, with its
-/// repository where its lane mixes them; what needs you on it, what failed and a draft, unless its stage says so already;
-/// where it stands in its order, unless its stage says that, as Can merge and Waits do; its stage's pill, whose menu changes
-/// it, and who set it, then its links' capsules, as its row has them; Copilot's work on it; and Finished My Review in Your
-/// review. It grows with the text: only its title is ever cut short.
+/// A pull request's card on the Board: its number, with its author's avatar and first name where it isn't yours
+/// (`AuthorTag`); its title, on two lines at most; why it's in its stage, with its repository where its lane mixes them;
+/// what needs you on it, what failed and a draft, unless its stage says so already; where it stands in its order, unless
+/// its stage says that, as Can merge and Waits do; its stage's pill, whose menu changes it, and who set it, then its links'
+/// capsules, as its row has them; Copilot's work on it; and Finished My Review in Your review. It grows with the text: only
+/// its title is ever cut short.
 struct PullRequestBoardCard: View {
     let item: PRSnapshot
     let card: BoardCard
@@ -152,10 +153,16 @@ struct PullRequestBoardCard: View {
         let reading = card.reading
         let name = { (ref: ItemRef) in ordering.name(of: ref) }
         VStack(alignment: .leading, spacing: 5) {
-            Text(card.ref.shortOrderLabel)
-                .font(size: 11.5, weight: .semibold)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
+            if item.role == .author {
+                number
+            } else {
+                // Whose it is, clear of what the card wears in its corner: by first name, where there's room, else by the
+                // avatar alone, as on the Map.
+                ViewThatFits(in: .horizontal) {
+                    whose(showsName: true)
+                    whose(showsName: false)
+                }
+            }
             Text(item.title)
                 .font(size: 13, weight: .semibold)
                 .lineLimit(2)
@@ -224,6 +231,24 @@ struct PullRequestBoardCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Its number: "!4110".
+    private var number: some View {
+        Text(card.ref.shortOrderLabel)
+            .font(size: 11.5, weight: .semibold)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+    }
+
+    /// Its number with its author's avatar, and first name where `showsName`, then room for what the card wears in its
+    /// corner, which would cover them.
+    private func whose(showsName: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            number
+            AuthorTag(item.author, showsName: showsName)
+            CardCornerRoom()
+        }
     }
 
     /// Its card on the Board, on the Pull Requests page and on My Work: what it shows, its menu as its row's, with Make Next,
@@ -330,11 +355,12 @@ struct PullRequestBoardCard: View {
         return flags
     }
 
-    /// What VoiceOver says of it, after its stage, whose words say its flags: its other marks, where it stands in its order,
-    /// who works on it, and where it is.
+    /// What VoiceOver says of it, after its stage, whose words say its flags: whose it is, where it isn't yours, "By Jordan
+    /// Lee"; its other marks, where it stands in its order, who works on it, and where it is.
     @MainActor
     static func details(_ item: PRSnapshot, reading: StageReading, order: OrderRowContext?, ordering: PullRequestOrder) -> [String] {
-        var details = others(item, reading: reading).map(\.text)
+        var details = item.role == .author ? [] : [AuthorTag.spoken(item.author)]
+        details += others(item, reading: reading).map(\.text)
         if let sentence = order?.sentence, order?.isSaid(by: reading.stage) == false { details.append(sentence) }
         if let worker = worker(on: item.key.linkRef, besides: reading, ordering: ordering) {
             details.append(SpokenText.unquoted("‘\(worker.label)’ works on it"))
