@@ -3,9 +3,10 @@ import BriefBarUI
 import GitHubCore
 import SwiftUI
 
-/// One pull request, as Azure DevOps' rows are: its title and how long since it changed; why it's in its group, who, and
-/// where it is, with its links; and, on a quiet line, where it stands in its mission (`RowLines`). Its ⋯ menu and ✨
-/// Summarize show while you're at it (`RowActivity`).
+/// One pull request, as Azure DevOps' rows are: its title, its author's avatar and first name where you review it
+/// (`AuthorTag`), and how long since it changed; why it's in its group, who, and where it is, with its links; and, on a
+/// quiet line, where it stands in its mission (`RowLines`). Its ⋯ menu and ✨ Summarize show while you're at it
+/// (`RowActivity`).
 struct PRRowView: View {
     let item: GitHubPRSnapshot
     let now: Date
@@ -55,6 +56,11 @@ struct PRRowView: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                         Spacer(minLength: 4)
+                        // Whose it is, where you review it: its title gives way first. Its details say "By priya".
+                        if item.role == .reviewer, let author = item.pullRequest.author {
+                            AuthorTag(author)
+                                .fixedSize()
+                        }
                         RowTime(Elapsed.short(since: item.since, now: now), subject: linkRef, isActive: activity.isActive)
                     }
                     if compact {

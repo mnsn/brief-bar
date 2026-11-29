@@ -23,6 +23,9 @@ package struct LinkedItem {
     package var sharedStatus: String?
     /// Where it is: a repository or a project.
     package var place: String?
+    /// Who wrote it, for a pull request that isn't yours, as Pull Request Order shows it: their name, or a GitHub login.
+    /// Nil for yours.
+    package var author: String?
     /// What links it by branch, and helps suggest what goes with it.
     package var hint: BranchHint?
     /// When it last changed, for the newest first.
@@ -49,9 +52,9 @@ package struct LinkedItem {
 
     package init(
         ref: ItemRef, label: String, title: String, symbol: String, color: Color, textColor: Color? = nil, state: ItemState? = nil,
-        status: String? = nil, sharedStatus: String? = nil, place: String? = nil, hint: BranchHint? = nil, date: Date? = nil,
-        open: (() -> Void)? = nil, openItself: (perform: () -> Void, help: String)? = nil, menu: (() -> AnyView)? = nil,
-        sent: SentToCopilot? = nil, url: URL? = nil, parts: Int = 0, show: (() -> Bool)? = nil
+        status: String? = nil, sharedStatus: String? = nil, place: String? = nil, author: String? = nil, hint: BranchHint? = nil,
+        date: Date? = nil, open: (() -> Void)? = nil, openItself: (perform: () -> Void, help: String)? = nil,
+        menu: (() -> AnyView)? = nil, sent: SentToCopilot? = nil, url: URL? = nil, parts: Int = 0, show: (() -> Bool)? = nil
     ) {
         self.ref = ref
         self.label = label
@@ -63,6 +66,7 @@ package struct LinkedItem {
         self.status = status
         self.sharedStatus = sharedStatus
         self.place = place
+        self.author = author
         self.hint = hint
         self.date = date
         self.open = open

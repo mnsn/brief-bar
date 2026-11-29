@@ -114,12 +114,14 @@ package struct UpNextView: View {
         .help("\(title): \(count)")
     }
 
-    /// What VoiceOver hears after a slot's title: why, a second reason after a pause, then its mission, and that you chose it
-    /// where you did: "Cart asks you, build failed, Not in a mission", where its tooltip says "‘Cart’ asks you · build
-    /// failed"; for Follow up next, "Waiting on Alex and Jordan, for 20 minutes, Build agents on .NET 9".
+    /// What VoiceOver hears after a slot's title: why, a second reason after a pause, then whose it is where it isn't yours,
+    /// its mission, and that you chose it where you did: "Cart asks you, build failed, Not in a mission", where its tooltip
+    /// says "‘Cart’ asks you · build failed"; for Follow up next, "Waiting on Alex and Jordan, for 20 minutes, Build agents on
+    /// .NET 9"; for Jordan's, "…, By Jordan Lee, Faster checkout".
     package static func spoken(_ slot: UpNext.Slot, mission: String, order: PullRequestOrder, now: Date) -> String {
         let why = why(slot.card, in: slot.kind, order: order, now: now, then: ", ", spoken: true)
-        let spoken = SpokenText.unquoted(why + ", " + mission)
+        let by = order.describe(slot.card.ref)?.author.map { AuthorTag.spoken($0) + ", " } ?? ""
+        let spoken = SpokenText.unquoted(why + ", " + by + mission)
         return slot.isPicked ? spoken + ", you chose it" : spoken
     }
 
@@ -194,7 +196,8 @@ private struct UpNextSlotMark: View {
 }
 
 /// One of Up Next's slots: its kind in its stage's color, whose ⌄ chooses its pull request, ✎ once you chose it, and how
-/// many it has; its pull request, why, and its mission; and "2 more ›", which shows the rest on the Board.
+/// many it has; its pull request, why, whose it is where it isn't yours, and its mission; and "2 more ›", which shows the
+/// rest on the Board.
 private struct UpNextSlotView: View {
     let slot: UpNext.Slot
     @ObservedObject var order: PullRequestOrder
@@ -213,6 +216,7 @@ private struct UpNextSlotView: View {
         let why = UpNextView.why(slot.card, in: slot.kind, order: order, now: now)
         let (shownWhy, waited) = UpNextView.shownWhy(slot.card, in: slot.kind, order: order, now: now)
         let mission = missionTitle
+        let author = order.describe(ref)?.author
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
                 UpNextSlotMark(column: .stage(stage))
@@ -254,20 +258,28 @@ private struct UpNextSlotView: View {
                         }
                     }
                     .font(size: 12)
-                    Text(mission)
-                        .font(size: 11.5)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    // Whose it is, where it isn't yours, before its mission: "Jordan · Faster checkout".
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        if let author {
+                            AuthorTag(author)
+                                .fixedSize()
+                            Text("·")
+                        }
+                        Text(mission)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .font(size: 11.5)
+                    .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help([
-                [ref.fullOrderLabel, title].compactMap { $0 }.joined(separator: " "), why, mission,
+                [ref.fullOrderLabel, title].compactMap { $0 }.joined(separator: " "), why, author.map(AuthorTag.spoken), mission,
                 slot.isPicked ? UpNext.pickedHelp : slot.kind.help, "Click to see its details",
-            ].joined(separator: "\n"))
+            ].compactMap { $0 }.joined(separator: "\n"))
             .accessibilityLabel("\(slot.kind.title): \([ref.shortOrderLabel, title].compactMap { $0 }.joined(separator: " "))")
             .accessibilityValue(UpNextView.spoken(slot, mission: mission, order: order, now: now))
             .accessibilityHint("Shows its details")

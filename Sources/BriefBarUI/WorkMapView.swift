@@ -2083,27 +2083,17 @@ struct WorkMapNodeView: View {
     private var face: some View {
         switch item {
         case .card(.pullRequest(let card)):
+            let described = order.describe(card.ref)
             HStack(spacing: 7) {
                 OrderNodeMark(card.step?.standing.marker ?? .none, stage: card.stage)
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 3) {
-                        Text(card.ref.shortOrderLabel)
-                            .font(size: 11, weight: .semibold)
-                            .monospacedDigit()
-                        if card.step?.isYours == true {
-                            Image(systemName: "pencil")
-                                .font(size: 9, weight: .semibold)
-                                .foregroundStyle(.secondary)
-                                .accessibilityHidden(true)
-                        }
-                        if let words = elsewhere.map({ "· in " + $0 }) ?? editor.content.workOf(card.ref).map({ "· " + $0 }) {
-                            Text(words)
-                                .font(size: 10.5, weight: .medium)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
+                    // What doesn't fit gives way: its author's first name first, then its other words; never its number or
+                    // its author's avatar.
+                    ViewThatFits(in: .horizontal) {
+                        pullRequestLine(card, author: described?.author, named: true)
+                        pullRequestLine(card, author: described?.author, named: false)
                     }
-                    Text(order.describe(card.ref)?.title ?? card.step.flatMap(OrderText.capsule) ?? "")
+                    Text(described?.title ?? card.step.flatMap(OrderText.capsule) ?? "")
                         .font(size: 10.5)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -2226,6 +2216,33 @@ struct WorkMapNodeView: View {
                 .font(size: 9, weight: .semibold)
                 .foregroundStyle(face.color)
                 .accessibilityHidden(true)
+        }
+    }
+
+    /// A pull request's first line: "!4102 · Task 5112", with ✎ where your change decides where it stands; someone else's,
+    /// with their avatar and, where `named`, their first name, "!4113 Jordan".
+    private func pullRequestLine(_ card: BoardCard, author: String?, named: Bool) -> some View {
+        HStack(spacing: 3) {
+            Text(card.ref.shortOrderLabel)
+                .font(size: 11, weight: .semibold)
+                .monospacedDigit()
+                .fixedSize()
+            if card.step?.isYours == true {
+                Image(systemName: "pencil")
+                    .font(size: 9, weight: .semibold)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            if let author {
+                AuthorTag(author, size: 10.5, showsName: named)
+                    .padding(.leading, 1)
+            }
+            if let words = elsewhere.map({ "· in " + $0 }) ?? editor.content.workOf(card.ref).map({ "· " + $0 }) {
+                Text(words)
+                    .font(size: 10.5, weight: .medium)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
     }
 

@@ -329,6 +329,12 @@ Apple Intelligence sums up the newest of each.
 | **Done** | Completed or abandoned in the last day, and while the pipelines that run after it merged are still going or wait for an approval |
 | **Idle** | Drafts, pull requests without activity for two weeks, and reviews you've approved or declined |
 
+**Whose it is.** A pull request that isn't yours, one you review or one someone sent you, shows its author: their
+initials, on a circle of a color that's always theirs, and their first name, such as **Jordan**. It's at the end of its
+row's title line, beside its number on its card on the Board, on the Map and on My Work's Map, where a narrow card or
+node shows only the circle, and before its mission in Up Next. Point at the circle for their whole name; VoiceOver says
+it too, as **By Jordan Lee**. Yours show none.
+
 **What's left.** Under each of your open pull requests, Idle's too, its last line says what Azure DevOps
 still requires before you can complete it, from its blocking policies, its reviewers' votes and its merge,
 the most pressing first: ✋ what you have to do, such as **Resolve 2 comments**, **Link a work item**,
@@ -1488,6 +1494,9 @@ changed first: those of every account the GitHub CLI is signed in to, whose logi
 | **Failing** | Yours, and its checks fail or it has merge conflicts |
 | **Ready to Merge** | Yours, and approved, with its checks passing or none |
 | **Waiting** | Yours, and a draft, waiting for its checks to finish, or waiting for reviews |
+
+One that asks for your review shows its author at the end of its title line, as Azure DevOps' do: their login's
+initial, on a circle of a color that's always theirs, and their login, such as **priya**; By Mission, on the Map too.
 
 A pull request that's both yours and asks for your review shows once, as yours, even when it's one of
 your accounts' and asks another of them. Click one to open it on GitHub. If an organization uses SAML
