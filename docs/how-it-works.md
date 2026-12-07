@@ -1421,8 +1421,15 @@ it's waiting for. A team it requires counts as its policy says.
 
 **Pull requests you review** are in **Needs You** for something new, or a reply or mention you've seen
 that still waits on you, **Idle** if they're drafts,
-inactive, or you approved or declined them, **To Review** if you haven't voted, and **Waiting** if
+inactive, or you approved them, **To Review** if you haven't voted, and **Waiting** if
 you asked the author for changes.
+
+**Reviews you declined** (`PRRecord.youDeclined`) are listed as pull requests you're not on: only while a
+reply or mention there, or a link someone sent you, needs you, and in **Answered** until you've seen that
+you answered; new commits since your vote don't count. They're in no mission while they aren't listed
+(`PullRequestOrderFacts.pullRequests`), and `watch_pull_request` watches one rather than saying it's listed
+already. One you watch is listed as before, in **Idle** as **You declined**. BriefBar still reads them, as
+Azure DevOps lists them among those you review, so a mention there isn't missed.
 
 A pull request that would be **Idle** or **Waiting** is in **Answered** instead while there's
 something you answered yourself that you haven't seen yet (see below).
@@ -2043,7 +2050,7 @@ Completed hide (`order.boardHidden`): what's merged but not out yet, as a pull r
 what's done, none of which needs you (`BoardCard.needsYou`), so nothing that needs you leaves the Board; hidden while
 joined, they come back as Done. A mission's or a story's lane shows only while it has a card in a column the Board
 shows, folded or not (`PullRequestBoard.shownLanes`): a finished one, all merged or completed, leaves it once you hide
-those, and one with none of its pull requests on your board, such as teammates' you declined or those abandoned,
+those, and one with none of its pull requests on your board, such as teammates' you finished reviewing or those abandoned,
 whatever you hide, as List and the Map still show every mission, and the Sprint page every story. Those it keeps show
 whatever they hold: the one a row's capsule asks for, where your move or the card you're on is (`keptInSight`), and the
 one that says why a card couldn't move. The line under the Board counts the lanes it leaves out after the pull requests,
@@ -3417,7 +3424,8 @@ the time it closed, so anything that came later still counts as new. Widgets don
 (`ado.watchedPullRequests`): it's your choice, like your organizations. BriefBar reads it by its ID with
 the pull requests sent in chats, and its details as it does every pull request's. One you're not on is
 listed as a review, under **To Review** as **Watching** (`PRRecord.watched()`), with its replies and
-mentions; one you are on is listed as it is. What you've seen of it is kept in the preferences, as for
+mentions; one you are on is listed as it is, and a review you declined, which isn't listed otherwise, is in **Idle**.
+What you've seen of it is kept in the preferences, as for
 your own. Once it's completed or abandoned, or can't be found or read anymore, BriefBar stops watching
 it (`PulseSnapshot.closedLinks`); a failure that may pass doesn't count. The command line lists the ones
 the app watches too. Azure DevOps ignores the letter case of an organization's name, and so does BriefBar

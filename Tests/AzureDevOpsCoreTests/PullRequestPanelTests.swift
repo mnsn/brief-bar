@@ -287,7 +287,8 @@ import BriefBarCore
             Reviewer(person: People.bot, vote: .rejected),
             Reviewer(person: Person(id: "77777777-7777-7777-7777-777777777777", name: "Chen Wei"), vote: .approvedWithSuggestions),
         ])
-        let panel = try panel(record(pr, role: .reviewer))
+        // A review you declined is listed while you watch it.
+        let panel = try panel(record(pr, role: .reviewer).watched())
         #expect(panel.reviewers.map(\.name) == ["Sam Rivera", "Shop Team", "Chen Wei", "Priya Shah", "Robin Diaz", "Shop Build Service"])
         #expect(panel.reviewers.map(\.verdict)
             == ["Wants changes", "No vote yet", "Approved with suggestions", "Approved", "Declined", "Rejected"])

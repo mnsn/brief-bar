@@ -76,6 +76,24 @@ import Testing
         #expect(announced.value == 3)
     }
 
+    /// A review you declined isn't listed, so it's watched rather than said to be listed already: then it's listed again.
+    @Test func watchesAReviewYouDeclined() async throws {
+        let now = Date()
+        let server = StubServer()
+        let declined = Fixture.pullRequest(
+            77, title: "Theirs", author: People.sam, reviewers: [Fixture.reviewer(People.me, declined: true)],
+            created: now.addingTimeInterval(-day)
+        )
+        server.serveOrganization(reviewing: [declined])
+        server.on("/_apis/git/pullrequests/77", json: declined)
+        let agent = AzureDevOpsAgent(reader: reader(server, defaults: defaults()))
+        #expect(try await !agent.pullRequests(group: nil, now: now).contains("!77"))
+
+        let watched = try await agent.watch(.string("https://dev.azure.com/contoso/Shop/_git/shop-web/pullrequest/77"), now: now)
+        #expect(watched == "BriefBar watches !77 “Theirs” in contoso now, and lists it until it closes or you stop watching it.")
+        #expect(try await agent.pullRequests(group: nil, now: now).contains("!77 “Theirs” in shop-web"))
+    }
+
     /// `pull_request` names the branch a pull request merges into, and whether it's still active, as Azure DevOps says as
     /// it's asked, with one request each time, rather than as the lists read them, up to a minute before, since an agent
     /// checks them right before it pushes; and, when it can't read them, says it can't tell whether they're still as the
