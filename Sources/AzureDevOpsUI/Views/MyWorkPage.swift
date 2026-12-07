@@ -1221,33 +1221,10 @@ private struct MyWorkContent: View {
         }
     }
 
-    /// What moves a work item of yours to another sprint, as its place line's menu, its card's and Start next's have it:
-    /// Undo, while it's the one you moved last; then Move to the sprint going on, and to the next, but for one in it already,
-    /// as BriefBar read it within the hour, which ask first.
-    @ViewBuilder
+    /// What moves a work item of yours to another sprint, as its place line's menu, its card's and Start next's have it
+    /// (`SprintMoveMenuItems`).
     private func moveItems(_ item: WorkItem) -> some View {
-        if let undo = moves.undoable, undo.key == item.key {
-            Button("Undo: Move Back to \(SprintMoveText.menuPlace(undo.fromName))") { Task { await moves.undo() } }
-                .disabled(moves.isBusy)
-        }
-        if moves.canMove(item) {
-            if let current = moves.currentSprint {
-                Button("Move to \(current)…") { proposal = moves.propose(item) }
-                    .disabled(moves.isBusy)
-            }
-            if !moves.isInNextSprint(item) {
-                Button("Move to Next Sprint…") { proposeNext(item) }
-                    .disabled(moves.isBusy)
-            }
-        }
-    }
-
-    /// Move to Next Sprint…: asks you to confirm once your team's next sprint is known, which is read now unless it was
-    /// within the hour.
-    private func proposeNext(_ item: WorkItem) {
-        Task {
-            if let found = await moves.proposeNext(item) { proposal = found }
-        }
+        SprintMoveMenuItems(item: item) { proposal = $0 }
     }
 
     /// Start next's slot, with what it says of each work item it has, and its card's menu.
@@ -1508,9 +1485,10 @@ private struct OutsideSprintLine: View {
 }
 
 /// What became of moving a work item of yours to another sprint, or of looking for your team's next sprint for it, under My
-/// Work's header, under Show, where it stays as the page scrolls: while it's on its way; once it moved, with Undo, while
-/// it's where it went; why it didn't, with Try Again where it may help; each with ✕, but while it's on its way.
-private struct SprintMoveLine: View {
+/// Work's header, under Show, and under the Sprint page's, where it stays as the page scrolls: while it's on its way; once
+/// it moved, with Undo, while it's where it went; why it didn't, with Try Again where it may help; each with ✕, but while
+/// it's on its way.
+struct SprintMoveLine: View {
     @ObservedObject var moves: SprintMoves
     /// Try Again, for your team's sprints that couldn't be read: they're read again, and the move asks you to confirm it.
     let findAgain: () -> Void

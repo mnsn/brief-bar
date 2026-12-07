@@ -71,7 +71,7 @@ what's still left; point at a row for its actions, which its right-click menu al
 
 | Source | What you can follow |
 |---|---|
-| **Azure DevOps** | Pull requests needing your reply or review, failures and ready-to-complete work, with what's left before each of yours can complete and, with Pull Request Order, its stage; your team's sprint and work-item details; pinned pipelines and pipelines after your merges. |
+| **Azure DevOps** | Pull requests needing your reply or review, failures and ready-to-complete work, with what's left before each of yours can complete and, with Pull Request Order, its stage; your team's sprint, its other sprints and your open work in every sprint, and work-item details; pinned pipelines and pipelines after your merges. |
 | **GitHub Copilot** | Sessions running, waiting for your answer, ready for plan review, finished or stopped, with the work items and pull requests they're on. Works with the Copilot app, or with local CLI sessions when the app isn't installed. |
 | **GitHub** | Reviews requested from you by name, and your pull requests with changes requested, failing checks, conflicts or approvals, for every account the GitHub CLI is signed in to, such as your work account and your own. |
 | **Microsoft Teams** | Unread one-to-one, group and meeting chats from notifications on your Mac, with optional message previews and on-device summaries. |
@@ -176,7 +176,9 @@ acts next: you, a reviewer or Copilot. Click through without leaving BriefBar:
 - **Session:** its question or plan, progress notes, what's been done, what's next and its last response.
 
 A task's right-click menu, and its details, open its Copilot session with **Open in Copilot** and its pull request with
-**Show Pull Request**, a click away.
+**Show Pull Request**, a click away. The Sprint page's title picks another sprint, before or to come, which **‹ ›** step
+through, or **All My Open Work**: your open tasks and bugs in every sprint, under their stories, what you left in sprints
+that are over first, after the sprint going on.
 
 Links you add stay in BriefBar; they don't change Azure DevOps, GitHub or Copilot.
 [How linking works →](docs/user-guide.md#links)
@@ -311,7 +313,7 @@ unless you add `--greedy`), and keep Full Disk Access.
 Sources are read-only, but for one opt-in: with **Make Changes in Azure DevOps**, off by default,
 BriefBar posts your replies in pull requests' threads, sets threads' statuses, edits and deletes your own
 comments, adds and removes pull requests' tags, moves a task or bug of yours to your team's current or next
-sprint on My Work, sets the state you choose for a work item on the Sprint page or My Work, or by moving its card on My
+sprint on My Work or the Sprint page, sets the state you choose for a work item on the Sprint page or My Work, or by moving its card on My
 Work's Board, and links or unlinks the dependencies a line of My Work's Map stands for, as you, only when you click or
 move it.
 Azure DevOps and GitHub use

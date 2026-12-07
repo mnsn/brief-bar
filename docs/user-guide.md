@@ -14,7 +14,7 @@ For a quick tour and download, see the [README](../README.md).
 | Source | Shows | Reads | Needs | Network |
 |---|---|---|---|---|
 | **Microsoft Teams** | Unread 1:1 chats, and group and meeting chats, in two items | The notifications Teams sends to Notification Center, from its database on your Mac; and how far you've read each chat, from Teams' own data on your Mac | Full Disk Access | None |
-| **Azure DevOps** | Pull requests that need you, are failing, are ready to complete, or wait on someone else; your team's sprint, with each work item's details, and the pipelines you pin | Azure DevOps, with the Azure CLI's sign-in; and, only if you turn on **Pull Requests Sent in Chats**, every app's notifications in Notification Center, for links to pull requests and their titles; and, only if you turn on **Send Work to Copilot** and send a work item or a pull request, the repository you choose, Copilot's log of that session, and the Copilot app's sessions it could go to instead; and, only if you turn on **Show Links**, the work items and pull requests linked to yours and to the sprint's | The Azure CLI, signed in; notifications; Full Disk Access for pull requests sent in chats; the Copilot CLI to send work to Copilot | `dev.azure.com` and `app.vssps.visualstudio.com`, GET requests only, but, only if you turn on **Make Changes in Azure DevOps**, your replies in pull requests' threads, their statuses, your own comments, edited or deleted, pull requests' tags, on My Work, the sprint a task or bug of yours is in, the state of your sprint work whose card you move to another column, and the dependencies its Map's lines stand for, and, on the Sprint page, a work item's state, each when you click it or move it; and, only if you turn on **Summaries** and choose a Copilot model, as you open a work item's details or a page, or ask, a work item's, pull request's or session's details and what's linked to it go to GitHub Copilot, through the Copilot CLI; and, when you ask a Copilot session about a comment, its conversation, the comment and its code go there too, and, when you ask one with **Ask…**, its conversation and your question; and, when you choose a Copilot model for **Fix Grammar** and use it, the reply or comment you're writing; and, when you choose a Copilot model for **Check Titles**, each message in a notification that names a pull request by its title alone |
+| **Azure DevOps** | Pull requests that need you, are failing, are ready to complete, or wait on someone else; your team's sprint, and its other sprints and your open work in every sprint on the Sprint page, with each work item's details, and the pipelines you pin | Azure DevOps, with the Azure CLI's sign-in; and, only if you turn on **Pull Requests Sent in Chats**, every app's notifications in Notification Center, for links to pull requests and their titles; and, only if you turn on **Send Work to Copilot** and send a work item or a pull request, the repository you choose, Copilot's log of that session, and the Copilot app's sessions it could go to instead; and, only if you turn on **Show Links**, the work items and pull requests linked to yours and to the sprint's | The Azure CLI, signed in; notifications; Full Disk Access for pull requests sent in chats; the Copilot CLI to send work to Copilot | `dev.azure.com` and `app.vssps.visualstudio.com`, GET requests only, but, only if you turn on **Make Changes in Azure DevOps**, your replies in pull requests' threads, their statuses, your own comments, edited or deleted, pull requests' tags, on My Work, the sprint a task or bug of yours is in, the state of your sprint work whose card you move to another column, and the dependencies its Map's lines stand for, and, on the Sprint page, a work item's state, each when you click it or move it; and, only if you turn on **Summaries** and choose a Copilot model, as you open a work item's details or a page, or ask, a work item's, pull request's or session's details and what's linked to it go to GitHub Copilot, through the Copilot CLI; and, when you ask a Copilot session about a comment, its conversation, the comment and its code go there too, and, when you ask one with **Ask…**, its conversation and your question; and, when you choose a Copilot model for **Fix Grammar** and use it, the reply or comment you're writing; and, when you choose a Copilot model for **Check Titles**, each message in a notification that names a pull request by its title alone |
 | **GitHub Copilot** | Which Copilot sessions are running, need you, or have finished or stopped; local CLI sessions when the app isn't installed; and, with Show Links, what Copilot recorded of a linked session's work, in a work item's details | The Copilot app's and CLI's own files under `~/.copilot` | Local Copilot session files | None for tracking; optional Copilot summaries send the selected work's details through the CLI, and **Ask…**, with Send Work to Copilot on, a session's conversation and your question, as described in [Privacy](#privacy) |
 | **GitHub** | Pull requests that ask for your review by name, and yours that need changes, are failing, are approved or wait on someone else | github.com, with the GitHub CLI's sign-in, as each account it's signed in to: those open pull requests, with their checks, reviews, branches and whether they can merge | The GitHub CLI, signed in; no personal access token | `api.github.com`, one read-only GraphQL query for each account each refresh |
 
@@ -731,16 +731,16 @@ again, as it lists only what's open. BriefBar sets a state only as you move a ca
 task to Copilot, nor when a pull request is linked to it.
 
 **Move a task to a sprint.** With **Make Changes in Azure DevOps** on, in [Settings › Pull Requests](#settings) (off by
-default), a task or bug of yours outside the sprint, on My Work with + All My Tasks, moves to your team's current sprint
-or its next: click where its card says it is, such as **Sprint 41 ⌄**, or right-click the card, or Start next, and
+default), a task or bug of yours outside the sprint, on My Work with + All My Tasks, or on the Sprint page's All My Open
+Work, moves to your team's current sprint or its next: click where its card says it is, such as **Sprint 41 ⌄**, or right-click the card, or Start next, and
 choose **Move to Sprint 42…** or **Move to Next Sprint…**; a long sprint name wraps there rather than being cut.
 BriefBar asks first, saying where it is, where it goes, with the next sprint's dates, and that it changes its iteration
 in Azure DevOps, as you; it changes nothing else of it. For the next sprint, BriefBar reads your team's sprints, with
 one request, only as you choose it, and keeps them in memory for an hour, unless a move there fails; it says so when
 your team has none after the current one yet, and reads them again next time. A task already in the next sprint, such as
 one you just moved there, isn't offered a move there. The card goes where the work item went at once, and BriefBar reads
-the sprint and your work outside it again. A line under **Show** says what it did, staying in sight as you scroll the
-page, with **Undo**, which moves it back without asking, until you dismiss it, move another, the work item moves some
+the sprint and your work outside it again. A line under **Show**, or under the Sprint page's header, says what it did,
+staying in sight as you scroll the page, with **Undo**, which moves it back without asking, until you dismiss it, move another, the work item moves some
 other way, you quit, or turn the setting off; meanwhile Undo heads its card's menu too. A move goes only as whom
 BriefBar read the work item as, and only while BriefBar still reads it where it was when you chose to move it, as it
 goes too, once Azure CLI gave it a token; it sends where it was with where it goes, so if someone moved it meanwhile,
@@ -1194,6 +1194,28 @@ any of their tasks, have started), **Not Started** and **Done**. Tasks without a
 are in a card of their own, and your avatar has a blue ring. **Just Mine** shows only yours, and the
 team menu shows another team's sprint. Its widget and menu-bar item list your own work; in the list,
 its title opens this page, and **Open Task Board** the sprint's task board in Azure DevOps.
+
+**Another sprint.** The page's title, such as **Sprint 42 ⌄**, is a menu of your team's sprints, the latest at the top:
+those to come, the one going on and the four before it, and the rest under **Earlier Sprints**, each with its dates.
+**‹** and **›** after the title, or **⌥⌘←** and **⌥⌘→**, show the sprint before or after the one shown. Another sprint
+shows as the one going on does, Just Mine too, with its stories, bugs and tasks by where they stand, which you open and
+change as you do the current one's; its summary says **Sprint is over**, with how long it ran, or when it starts, such as
+**Starts in 5 days**, and **↗** opens its task board. **Back to Sprint 42**, beside **Everyone** and **Just Mine**,
+brings back the one going on. Which sprint shows is the page's own, in memory only: starting BriefBar again, choosing
+another team, or signing in as someone else brings back the one going on, which the sidebar, the widgets, the menu bar
+and My Work always show. With no sprint going on, the menu and **‹ ›** go from today.
+
+**All My Open Work**, at the top of the same menu, shows your open tasks and bugs in every sprint of your team's
+project, and in none, as Azure DevOps' Assigned to me query finds them, with the sprint's: how many are in progress and
+to do, with the hours left, and where they are; then a section for each place, the sprint going on first, then each
+sprint that's over, the latest first, its name and when it ended in orange, as what's left of yours there was left
+behind, then each sprint to come, the soonest first, then **No Sprint**. In each, your tasks are under their story or
+bug, as on the sprint's board, with a card of their own for those whose story isn't known, and each bug of yours has a
+card of its own. A story none of whose open tasks is anyone else's lists its closed tasks too, crossed out, with how
+many of its tasks are done, as yours are all that's left of it. Done work isn't shown. **↗** opens your work items
+assigned to you in Azure DevOps. With **Make Changes in Azure DevOps** on, a task or bug of yours outside the sprint
+moves to it, or to the next, from its right-click or **⋯** menu, as on My Work ([Move a task to a
+sprint](#azure-devops)).
 
 Click a story, bug or task to see its details beside the board, without leaving BriefBar: its state,
 who has it, its description, acceptance criteria or repro steps, its fields, its tasks and related work
@@ -1802,7 +1824,7 @@ DevOps' gear menu has **Watch a Pull Request…** too: it's the same setting.
 | | Keep Done For | 4 hours, 1 day, 3 days |
 | | Idle After No Activity For | 1 week, 2 weeks, 1 month, never |
 | | Watch a Pull Request | a pull request you're not on, by its link: listed as if you reviewed it, until it closes or you stop watching it |
-| | Make Changes in Azure DevOps | off by default: **Reply** and the status menu on each comment thread in a pull request's details, which write your reply, or the thread's status, to Azure DevOps, as you, when you click them; **Edit** and **Delete…** on your own comments, which save one as you edited it, or delete it; **Add Tag** and **✕** on its tags, which add a tag or remove one; on My Work, **Move to Sprint 42…** and **Move to Next Sprint…** for a task or bug of yours outside the sprint, which, once you confirm, set its iteration, a work item's card moved to another column on the Board, in the sprint or, with + All My Tasks, of yours outside it, which sets that column's state, or the state you choose in its card's menu, its node's on the Map or its details, for any work item in your team's project that My Work shows, someone else's too, and **Link in Azure DevOps** and **Unlink in Azure DevOps** on a line of the Map, and **Link 3 Lines in Azure DevOps…** over it, which link or take away the dependencies between work items it stands for; on the Sprint page, a menu of states on each story, bug and task, which sets the one you choose; and **Fix Grammar** in a reply or an edit, with Apple Intelligence or the Copilot model you choose in its **▾** (see [Azure DevOps](#azure-devops)). Turning it off forgets the replies and edits you haven't sent and the tags you added, which adding one suggests, and Undo for the last move, the last state you changed and the dependencies you linked last, and stops a change that hasn't gone yet |
+| | Make Changes in Azure DevOps | off by default: **Reply** and the status menu on each comment thread in a pull request's details, which write your reply, or the thread's status, to Azure DevOps, as you, when you click them; **Edit** and **Delete…** on your own comments, which save one as you edited it, or delete it; **Add Tag** and **✕** on its tags, which add a tag or remove one; on My Work and the Sprint page's All My Open Work, **Move to Sprint 42…** and **Move to Next Sprint…** for a task or bug of yours outside the sprint, which, once you confirm, set its iteration, a work item's card moved to another column on the Board, in the sprint or, with + All My Tasks, of yours outside it, which sets that column's state, or the state you choose in its card's menu, its node's on the Map or its details, for any work item in your team's project that My Work shows, someone else's too, and **Link in Azure DevOps** and **Unlink in Azure DevOps** on a line of the Map, and **Link 3 Lines in Azure DevOps…** over it, which link or take away the dependencies between work items it stands for; on the Sprint page, a menu of states on each story, bug and task, which sets the one you choose; and **Fix Grammar** in a reply or an edit, with Apple Intelligence or the Copilot model you choose in its **▾** (see [Azure DevOps](#azure-devops)). Turning it off forgets the replies and edits you haven't sent and the tags you added, which adding one suggests, and Undo for the last move, the last state you changed and the dependencies you linked last, and stops a change that hasn't gone yet |
 
 **Settings › Send to Copilot** has Send Work to Copilot, which sends Azure DevOps' work items and pull requests' fixes:
 while Azure DevOps is off, or paused, it shows all the same, disabled, saying so, with **Turn On…** or **Review…**.
@@ -1899,8 +1921,11 @@ State**. Each widget has its own **Position** (on the desktop or floating above 
 - **Your sprint and pipelines** are read only while something shows them on screen, such as the Sprint page, or My
   Work with **+ Sprint Tasks** or **+ All My Tasks**, with the same sign-in and GET requests as your pull requests. So
   are your open tasks and bugs outside the sprint, in its team's project, only while My Work shows either, through Azure
-  DevOps' Assigned to me query, kept in memory only. Your team's sprints, with their dates, are read only as you move a
-  task or bug of yours to its next sprint, with Make Changes in Azure DevOps on, and kept in memory only, for an hour.
+  DevOps' Assigned to me query, kept in memory only. Your team's sprints, with their dates, are read only while the
+  Sprint page is on screen in BriefBar's window, again every hour, and as you move a task or bug of yours to its next
+  sprint, with Make Changes in Azure DevOps on, and kept in memory only. Another sprint you choose there is read as the
+  current one is, while it shows; and, while it shows All My Open Work, your open tasks and bugs, as for My Work, with
+  the stories and bugs they're under and every work item under those, kept in memory only.
   The pipelines that run after you merge a pull request
   are read with your pull requests, while Done keeps it, unless you turn **Follow Pipelines After You
   Merge** off. A work item's details are read only when you open them, and again when it changes while
@@ -2064,7 +2089,9 @@ failed and the end of its log, read as it opens. ↗ beside it opens its run in 
 The first time, it looks through your teams for one with a sprint going on today. When several have
 one, it picks the team with the most work assigned to you, and keeps it. Choose another team from the
 Sprint page's team menu. Azure DevOps keeps calling a team's last sprint "current" after it's over,
-when the team stops planning sprints: BriefBar shows no sprint then.
+when the team stops planning sprints: BriefBar shows no sprint then. To see another of the team's
+sprints, before or to come, choose it from the Sprint page's title, or step to it with **‹ ›**; the page
+shows the one going on again once BriefBar starts again, and the rest of BriefBar always does.
 
 ### Why does Send Work to Copilot use the Copilot CLI?
 

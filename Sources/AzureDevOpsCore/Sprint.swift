@@ -30,6 +30,11 @@ public struct TeamRef: Sendable, Codable, Hashable, Identifiable {
         let path = sprint.map { $0.path.split(separator: "\\").map(String.init) } ?? []
         return ADOEndpoint.url("https://dev.azure.com", [organization, projectName, "_sprints", "taskboard", name] + path, [])
     }
+
+    /// The work items assigned to you in the team's project, on Azure DevOps' Work Items page.
+    public var assignedToMeURL: URL {
+        ADOEndpoint.url("https://dev.azure.com", [organization, projectName, "_workitems", "assignedtome"], [])
+    }
 }
 
 /// A team's sprint: an iteration with dates.

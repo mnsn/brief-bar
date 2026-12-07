@@ -158,9 +158,12 @@ final class StateChanges: ObservableObject {
     }
 
     /// The states of a work item that BriefBar reads in the team's project, as `choices(for:)` offers them, whatever the
-    /// setting.
+    /// setting: as the board of the sprint going on maps its type's states, or, with none going on, another sprint's the
+    /// Sprint page shows, whose team is the same.
     private func states(for item: WorkItem) -> [WorkItemState] {
-        guard let board = sprint?.board, let current = self.item(item.key), board.isInTeamsProject(current) else { return [] }
+        guard let board = sprint?.board ?? sprint?.browsed, let current = self.item(item.key), board.isInTeamsProject(current) else {
+            return []
+        }
         let states = board.states(of: current.type)
         guard states.contains(where: { !Self.isSame($0.name, current.state) }) else { return [] }
         return states
@@ -181,14 +184,16 @@ final class StateChanges: ObservableObject {
     /// project, so that one moved to another project since, in a state of the same name, is in the category that name
     /// gives rather than the board's, as that project's process may put it in another. Nil for one BriefBar doesn't read.
     func item(_ key: WorkItemKey) -> WorkItem? {
-        let onBoard = sprint?.board?.item(key)
+        // What a window's Sprint page shows besides, another sprint's board or the stories of your open work, is read with the
+        // sprint, as often.
+        let onBoard = sprint?.board?.item(key) ?? sprint?.pageItem(key)
         if let onBoard, sprint?.isShowing == true { return onBoard }
         let outside = sprint?.outside?.items.first { $0.key == key }
         let changed = changedElsewhere?.key == key ? changedElsewhere : nil
         let whole = WorkItemDetailsStore.newest(onBoard, outside)
         guard let latest = [changed, linked(key)].reduce(whole, { WorkItemDetailsStore.newest($0, $1) }) else { return nil }
         var item = if let whole, latest != whole { whole.takingState(of: latest) } else { latest }
-        if let board = sprint?.board, board.isInTeamsProject(item), let category = board.categories(of: item.type)?[item.state] {
+        if let board = sprint?.board ?? sprint?.browsed, board.isInTeamsProject(item), let category = board.categories(of: item.type)?[item.state] {
             item.category = WorkItem.Category(category: category, state: item.state)
         }
         return item

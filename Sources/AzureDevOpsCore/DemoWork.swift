@@ -128,6 +128,109 @@ extension DemoData {
         )
     }
 
+    // MARK: The team's other sprints, for the Sprint page's menu and All My Open Work
+
+    /// The team's sprints, two weeks each: Sprint 36 to Sprint 41 before Sprint 42, the one going on, and Sprint 43 to
+    /// Sprint 45 after it.
+    public static func teamSprints(now: Date = Date(), calendar: Calendar = .current) -> TeamSprintList {
+        let sprints = (36...45).map { number -> Sprint in
+            let start = -9 + (number - 42) * 14
+            return Sprint(
+                id: "7a0c4e1d-0000-4000-8000-000000000\(200 + number - 42 + 1)", name: "Sprint \(number)",
+                path: "Storefront\\Sprint \(number)",
+                start: SprintDay.date(daysFromToday: start, now: now, calendar: calendar),
+                finish: SprintDay.date(daysFromToday: start + 13, now: now, calendar: calendar)
+            )
+        }
+        return TeamSprintList(sprints: sprints, readAt: now.addingTimeInterval(-20))
+    }
+
+    /// The board of one of the team's sprints, for the Sprint page as you choose it: Sprint 42's (`sprintBoard`); Sprint 41's,
+    /// mostly done, with what you left there, among it two tasks of User Story 5180, "Checkout redesign", whose other tasks
+    /// are closed, and a task whose story went on to Sprint 42; Sprint 43's, planned; an earlier one's, done, and Sprint
+    /// 39's with a bug of yours still active; the later ones' empty.
+    public static func sprintBoard(for sprint: Sprint, now: Date = Date(), calendar: Calendar = .current) -> SprintBoard {
+        let current = self.sprint(now: now, calendar: calendar)
+        if sprint.id == current.id { return sprintBoard(now: now, calendar: calendar) }
+        let number = Int(sprint.name.split(separator: " ").last ?? "") ?? 0
+        func item(
+            _ id: Int, _ type: String, _ title: String, _ state: String, _ who: Person?, parent: Int? = nil, hours: Double? = nil,
+            rank: Double, days: Double = 3
+        ) -> WorkItem {
+            WorkItem(
+                id: id, organization: organization, project: team.projectName, type: type, title: title, state: state,
+                category: WorkItem.Category(category: stateCategories[type]?[state], state: state), assignedTo: who, parentId: parent,
+                remainingWork: state == "Closed" ? 0 : hours, rank: rank, changedAt: now.addingTimeInterval(-days * 86_400)
+            )
+        }
+        let items: [WorkItem] = switch number {
+        case 41: [
+            item(5180, "User Story", "Checkout redesign", "Active", me, rank: 1, days: 2),
+            item(5181, "Task", "Speed up the checkout page", "Active", me, parent: 5180, hours: 3, rank: 1, days: 0.2),
+            item(5182, "Task", "Show delivery estimates", "Active", me, parent: 5180, hours: 2, rank: 2, days: 1),
+            item(5184, "Task", "Measure where shoppers leave checkout", "Closed", maria, parent: 5180, rank: 3, days: 12),
+            item(5185, "Task", "Sketch the new checkout steps", "Closed", me, parent: 5180, rank: 4, days: 14),
+            item(5060, "User Story", "Remember the shipping address", "Closed", alex, rank: 2, days: 11),
+            item(5061, "Task", "Save the address with the order", "Closed", alex, parent: 5060, rank: 1, days: 12),
+            item(5062, "Task", "Fill in the address at checkout", "Closed", maria, parent: 5060, rank: 2, days: 11),
+            item(5070, "Bug", "The cart badge lags after removing an item", "Closed", me, rank: 3, days: 13),
+            item(5071, "Task", "Update the badge from the cart service", "Closed", me, parent: 5070, rank: 1, days: 13),
+            item(5052, "Task", "Remove the old cart cookie", "New", me, parent: 5101, hours: 1, rank: 6, days: 12),
+        ]
+        case 43: [
+            item(5205, "User Story", "Sync saved carts across devices", "New", me, rank: 1),
+            item(5206, "Task", "Store saved carts with the account", "New", me, parent: 5205, hours: 4, rank: 1),
+            item(5207, "Task", "Merge carts when shoppers sign in", "New", priya, parent: 5205, hours: 3, rank: 2),
+            item(5200, "User Story", "Gift wrap at checkout", "New", alex, rank: 2),
+            item(5201, "Task", "Offer gift wrap in the cart", "New", alex, parent: 5200, hours: 3, rank: 1),
+            item(5202, "Task", "Price gift wrap per item", "New", nil, parent: 5200, hours: 2, rank: 2),
+            item(5210, "Bug", "The promo banner covers the cart on small screens", "New", jordan, rank: 3),
+        ]
+        case ..<41 where number > 0:
+            [
+                item(4900 + number, "User Story", ["Show the order history", "Search by color", "Reorder in one click",
+                                                   "Pay with a saved card", "Track a return"][number % 5], "Closed", chen, rank: 1,
+                     days: Double((42 - number) * 14)),
+                item(4940 + number, "Task", "Write the tests", "Closed", chen, parent: 4900 + number, rank: 1, days: Double((42 - number) * 14)),
+            ] + (number == 39 ? [item(4990, "Bug", "Order emails show the wrong time zone", "Active", me, hours: 2, rank: 4, days: 30)] : [])
+        default: []
+        }
+        let ids = Set(items.map(\.id))
+        var relations: [ADOIterationWorkItems.Relation] = []
+        for item in items where item.parentId.map({ !ids.contains($0) }) ?? true {
+            relations.append(.init(rel: nil, source: nil, target: .init(id: item.id)))
+        }
+        for item in items {
+            if let parent = item.parentId, ids.contains(parent) {
+                relations.append(.init(rel: "System.LinkTypes.Hierarchy-Forward", source: .init(id: parent), target: .init(id: item.id)))
+            }
+        }
+        return SprintBoard.build(
+            team: team, sprint: sprint, me: me.id, relations: relations, items: items, taskTypes: ["Task"],
+            stateCategories: stateCategories
+        )
+    }
+
+    /// The stories your open tasks are under, each with all its tasks, wherever they are, for All My Open Work: User Story
+    /// 5101's, one of them yours in Sprint 41; Bug 5110's; and User Story 5180's, "Checkout redesign", whose tasks that aren't
+    /// yours and open are closed.
+    public static func storyTasks(now: Date = Date(), calendar: Calendar = .current) -> StoryTasks {
+        let board = sprintBoard(now: now, calendar: calendar)
+        let sprints = teamSprints(now: now, calendar: calendar).sprints
+        let previous = sprints.first { $0.name == "Sprint 41" }.map { sprintBoard(for: $0, now: now, calendar: calendar) }
+        let outside = outsideWork(now: now, calendar: calendar).items
+        var stories: [WorkItemKey: WorkItem] = [:]
+        var tasks: [WorkItemKey: [WorkItem]] = [:]
+        for key in StoryTasks.parents(of: board.myWork + outside).map({ WorkItemKey(organization, $0) }) {
+            guard let story = board.item(key) ?? previous?.item(key) else { continue }
+            stories[key] = story
+            let known = (board.items + (previous?.items ?? []) + outside).filter { $0.parentId == key.id }
+            var seen: Set<WorkItemKey> = []
+            tasks[key] = known.filter { seen.insert($0.key).inserted }.sorted(by: WorkItem.ordered)
+        }
+        return StoryTasks(stories: stories, tasks: tasks, readAt: now.addingTimeInterval(-20))
+    }
+
     /// More of the project's pipelines, to find and pin.
     public static let morePipelines: [PipelineRef] = [
         PipelineRef(organization: organization, projectId: team.projectId, projectName: team.projectName, definitionId: 33,

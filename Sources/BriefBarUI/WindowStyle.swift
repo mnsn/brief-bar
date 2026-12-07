@@ -193,15 +193,28 @@ private struct GlassButtonStyle: ViewModifier {
 
 /// A page's title, what it's about, and its controls on the right. Dragging it moves the window. Where they don't all fit,
 /// the controls show their symbols alone, so the title and what it's about have room: each control names itself in its
-/// tooltip, and to VoiceOver.
+/// tooltip, and to VoiceOver. A page that can show something else in its place makes its title a menu of it, with ⌄ after
+/// it, and may put controls right after it, such as ‹ › that step through what the menu lists.
 package struct PageHeader<Trailing: View>: View {
     let title: String
     var subtitle: String?
+    /// The title's menu; nil for a title alone.
+    var titleMenu: AnyView?
+    /// What goes right after the title.
+    var titleAccessory: AnyView?
+    /// The title's tooltip, where it's a menu: what it shows, and what clicking it does.
+    var titleHelp: String?
     @ViewBuilder var trailing: () -> Trailing
 
-    package init(title: String, subtitle: String? = nil, @ViewBuilder trailing: @escaping () -> Trailing) {
+    package init(
+        title: String, subtitle: String? = nil, titleMenu: AnyView? = nil, titleAccessory: AnyView? = nil, titleHelp: String? = nil,
+        @ViewBuilder trailing: @escaping () -> Trailing
+    ) {
         self.title = title
         self.subtitle = subtitle
+        self.titleMenu = titleMenu
+        self.titleAccessory = titleAccessory
+        self.titleHelp = titleHelp
         self.trailing = trailing
     }
 
@@ -221,11 +234,7 @@ package struct PageHeader<Trailing: View>: View {
     private func row(showsTitles: Bool) -> some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(size: 26, weight: .bold)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                    .help(title)
+                titleRow
                 if let subtitle {
                     // On two lines, where the controls' symbols alone still leave too little room for it on one.
                     Text(subtitle)
@@ -242,6 +251,43 @@ package struct PageHeader<Trailing: View>: View {
                 trailing()
                     .labelStyle(.iconOnly)
                     .environment(\.showsSymbolsAlone, true)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var titleRow: some View {
+        let text = Text(title)
+            .font(size: 26, weight: .bold)
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+        if titleMenu == nil && titleAccessory == nil {
+            text.help(title)
+        } else {
+            HStack(alignment: .center, spacing: 10) {
+                if let titleMenu {
+                    Menu {
+                        titleMenu
+                    } label: {
+                        HStack(alignment: .center, spacing: 6) {
+                            text
+                            Image(systemName: "chevron.down")
+                                .font(size: 13, weight: .bold)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .labelMenuStyle()
+                    .help(titleHelp ?? title)
+                    .accessibilityLabel(title)
+                    .accessibilityHint(titleHelp ?? "")
+                } else {
+                    text.help(title)
+                }
+                if let titleAccessory {
+                    titleAccessory
+                }
             }
         }
     }
