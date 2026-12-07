@@ -655,8 +655,8 @@ import BriefBarCore
     }
 
     /// A review you declined leaves the list, as one you're not on: it's listed only while a mention or a reply there needs
-    /// you, and in Answered until you've seen that you answered; never for new commits since a vote you cast before. One
-    /// you watch stays, in Idle.
+    /// you, and in Answered until you've seen that you answered; never for new commits since a vote you cast before, nor
+    /// for what you answered as its reviewer before you declined. One you watch stays, in Idle.
     @Test func aReviewYouDeclinedIsListedOnlyWhileSomethingThereNeedsYou() throws {
         let declined = makePR(author: People.sam, reviewers: [Reviewer(person: me, vote: .none, hasDeclined: true)])
         let quiet = makeDetails(for: declined, lastActivity: t(-hour))
@@ -671,6 +671,18 @@ import BriefBarCore
         let voted = Activity(threadId: 1, kind: .vote, at: t(-30 * hour), actor: me, vote: .waitingForAuthor)
         let pushed = Activity(threadId: 2, kind: .push, at: t(-hour), actor: People.sam, commitCount: 1)
         #expect(classify(declined, role: .reviewer, details: makeDetails(for: declined, activity: [voted, pushed])) == nil)
+
+        // A review request, or new commits since your vote, that you answered with a vote before you declined.
+        let asked = Activity(threadId: 4, kind: .reviewersChanged, at: t(-5 * hour), actor: People.sam, added: [me.id])
+        let approved = Activity(threadId: 5, kind: .vote, at: t(-2 * hour), actor: me, vote: .approved)
+        let answeredRequest = makeDetails(for: declined, activity: [asked, approved])
+        #expect(classify(declined, role: .reviewer, details: answeredRequest) == nil)
+        let earlier = Activity(threadId: 6, kind: .push, at: t(-3 * hour), actor: People.sam, commitCount: 2)
+        let again = Activity(threadId: 7, kind: .vote, at: t(-hour), actor: me, vote: .approved)
+        #expect(classify(declined, role: .reviewer, details: makeDetails(for: declined, activity: [voted, earlier, again])) == nil)
+        // One you watch is listed as before: in Answered, until you've seen that.
+        let watchedAnswer = PRRecord(pullRequest: declined, role: .reviewer, details: answeredRequest, me: me.id).watched()
+        #expect(PRClassifier.snapshot(for: watchedAnswer, seenCutoff: cutoff, dismissedCutoff: cutoff, now: t(0))?.group == .answered)
 
         let watched = PRRecord(pullRequest: declined, role: .reviewer, details: quiet, me: me.id).watched()
         let snapshot = try #require(PRClassifier.snapshot(for: watched, seenCutoff: cutoff, dismissedCutoff: cutoff, now: t(0)))

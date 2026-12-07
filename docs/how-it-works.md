@@ -1424,9 +1424,10 @@ that still waits on you, **Idle** if they're drafts,
 inactive, or you approved them, **To Review** if you haven't voted, and **Waiting** if
 you asked the author for changes.
 
-**Reviews you declined** (`PRRecord.youDeclined`) are listed as pull requests you're not on: only while a
-reply or mention there, or a link someone sent you, needs you, and in **Answered** until you've seen that
-you answered; new commits since your vote don't count. They're in no mission while they aren't listed
+**Reviews you declined** (`PRRecord.youDeclined`) are listed as pull requests you're not on
+(`PRRecord.listedAs`): only while a reply or mention there, or a link someone sent you, needs you, and in
+**Answered** until you've seen that you answered it. A review request, or new commits since your vote, doesn't
+count, nor does your vote on one. They're in no mission while they aren't listed
 (`PullRequestOrderFacts.pullRequests`), and `watch_pull_request` watches one rather than saying it's listed
 already. One you watch is listed as before, in **Idle** as **You declined**. BriefBar still reads them, as
 Azure DevOps lists them among those you review, so a mention there isn't missed.

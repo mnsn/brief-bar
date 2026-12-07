@@ -151,10 +151,15 @@ public struct PRRecord: Sendable, Equatable, Identifiable {
         return record
     }
 
-    /// You declined to review it: unless you watch it, it's listed as one you're not on, only while something there needs
-    /// you.
+    /// You declined to review it: unless you watch it, it's listed as one you're not on (`listedAs`).
     public var youDeclined: Bool {
         role == .reviewer && pullRequest.reviewer(me)?.hasDeclined == true
+    }
+
+    /// Whose it is, as it's listed and answered: a review you declined, unless you watch it, as one you're not on, only while
+    /// a message about it, a mention or a reply there needs you, and until you've seen that you answered that.
+    var listedAs: PRRole {
+        youDeclined && !isWatched ? .linked : role
     }
 }
 
@@ -412,7 +417,7 @@ public enum PRClassifier {
         }
         // A pull request you're not on is listed only while someone's message about it needs you, or a comment there
         // waits on you, and until you've seen that you answered it. So is a review you declined, unless you watch it.
-        if record.role == .linked || (record.youDeclined && !record.isWatched) { return showAnswer() ? snapshot : nil }
+        if record.listedAs == .linked { return showAnswer() ? snapshot : nil }
 
         if record.youDeclined {
             set(.idle, .declined, "You declined")
@@ -598,7 +603,8 @@ public enum PRClassifier {
     /// What needed you since you last looked that you've answered yourself, in the last `keepAnsweredFor`.
     /// Each mirrors what made it need you: a message about it, answered by your vote, comment or (on your own
     /// pull request) push; a comment, by your reply in its thread; a review request, or new commits since your
-    /// vote, by your vote; and on your own pull request, a vote that wanted changes, by your push.
+    /// vote, by your vote; and on your own pull request, a vote that wanted changes, by your push. A review you declined
+    /// and don't watch is answered as one you're not on (`PRRecord.listedAs`): only where a message or a comment needed you.
     static func answers(_ record: PRRecord, seenCutoff: Date, now: Date, options: ClassifierOptions) -> [Answer] {
         guard let details = record.details else { return [] }
         let pr = record.pullRequest
@@ -647,7 +653,7 @@ public enum PRClassifier {
             }
         }
 
-        switch record.role {
+        switch record.listedAs {
         case .reviewer:
             // A review request. Voting on a pull request you weren't on adds you as a reviewer yourself, which
             // isn't one.
