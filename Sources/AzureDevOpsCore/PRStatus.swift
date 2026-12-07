@@ -20,7 +20,8 @@ public enum PRGroup: String, Sendable, Codable, CaseIterable, Comparable {
     case waiting
     /// Completed or abandoned recently.
     case done
-    /// Nothing to do: drafts, pull requests without recent activity, reviews you've approved or declined.
+    /// Nothing to do: drafts, pull requests without recent activity, reviews you've approved, and those you declined that
+    /// you watch.
     case idle
 
     public var rank: Int { Self.allCases.firstIndex(of: self) ?? 0 }
@@ -148,6 +149,17 @@ public struct PRRecord: Sendable, Equatable, Identifiable {
         record.isWatched = true
         if record.role == .linked { record.role = .reviewer }
         return record
+    }
+
+    /// You declined to review it: unless you watch it, it's listed as one you're not on (`listedAs`).
+    public var youDeclined: Bool {
+        role == .reviewer && pullRequest.reviewer(me)?.hasDeclined == true
+    }
+
+    /// Whose it is, as it's listed and answered: a review you declined, unless you watch it, as one you're not on, only while
+    /// a message about it, a mention or a reply there needs you, and until you've seen that you answered that.
+    var listedAs: PRRole {
+        youDeclined && !isWatched ? .linked : role
     }
 }
 
@@ -283,7 +295,8 @@ public enum PRClassifier {
     /// wait on you don't need you anymore, since you removed the pull request from Needs You or sent them to Copilot;
     /// those after it that you've seen still do. `read`: the threads you marked as read, by their IDs, each up to when
     /// what it said doesn't need you anymore, seen or not, whatever its status; a comment after that does. Nil when the
-    /// pull request shouldn't be listed: done a while ago, or done and already seen.
+    /// pull request shouldn't be listed: done a while ago, or done and already seen; or one you're not on, or declined to
+    /// review and don't watch, while nothing there needs you.
     public static func snapshot(
         for record: PRRecord, seenCutoff: Date, dismissedCutoff: Date, read: [Int: Date] = [:], now: Date,
         options: ClassifierOptions = ClassifierOptions()
@@ -403,10 +416,10 @@ public enum PRClassifier {
             return true
         }
         // A pull request you're not on is listed only while someone's message about it needs you, or a comment there
-        // waits on you, and until you've seen that you answered it.
-        if record.role == .linked { return showAnswer() ? snapshot : nil }
+        // waits on you, and until you've seen that you answered it. So is a review you declined, unless you watch it.
+        if record.listedAs == .linked { return showAnswer() ? snapshot : nil }
 
-        if record.role == .reviewer, pr.reviewer(me)?.hasDeclined == true {
+        if record.youDeclined {
             set(.idle, .declined, "You declined")
         } else if pr.isDraft {
             set(.idle, .draft, "Draft", record.role == .reviewer ? "By \(pr.author.name)" : nil)
@@ -470,8 +483,8 @@ public enum PRClassifier {
     }
 
     /// On a pull request you review: replies and mentions, a review request you haven't seen, and pushes
-    /// since your vote. Replies and mentions you've seen count while their thread is open, from `dismissedCutoff`. None
-    /// from a thread you marked as read, up to then (`read`).
+    /// since your vote; once you declined to review it, only replies and mentions. Replies and mentions you've seen count
+    /// while their thread is open, from `dismissedCutoff`. None from a thread you marked as read, up to then (`read`).
     static func reviewerEvents(
         _ pr: PullRequest, _ details: PRDetails, me: String, seenCutoff: Date, dismissedCutoff: Date, read: [Int: Date] = [:]
     ) -> [PREvent] {
@@ -490,7 +503,7 @@ public enum PRClassifier {
 
         let votedAt = details.activity.last { $0.kind == .vote && $0.actor?.id == me && $0.vote != Vote.none }?.at
         let current = pr.reviewer(me)
-        if let votedAt {
+        if let votedAt, current?.hasDeclined != true {
             let pushes = details.activity.filter { $0.kind == .push && $0.at > votedAt && $0.at > seenCutoff }
             if let latest = pushes.last {
                 let commits = pushes.compactMap(\.commitCount).reduce(0, +)
@@ -590,7 +603,8 @@ public enum PRClassifier {
     /// What needed you since you last looked that you've answered yourself, in the last `keepAnsweredFor`.
     /// Each mirrors what made it need you: a message about it, answered by your vote, comment or (on your own
     /// pull request) push; a comment, by your reply in its thread; a review request, or new commits since your
-    /// vote, by your vote; and on your own pull request, a vote that wanted changes, by your push.
+    /// vote, by your vote; and on your own pull request, a vote that wanted changes, by your push. A review you declined
+    /// and don't watch is answered as one you're not on (`PRRecord.listedAs`): only where a message or a comment needed you.
     static func answers(_ record: PRRecord, seenCutoff: Date, now: Date, options: ClassifierOptions) -> [Answer] {
         guard let details = record.details else { return [] }
         let pr = record.pullRequest
@@ -639,7 +653,7 @@ public enum PRClassifier {
             }
         }
 
-        switch record.role {
+        switch record.listedAs {
         case .reviewer:
             // A review request. Voting on a pull request you weren't on adds you as a reviewer yourself, which
             // isn't one.

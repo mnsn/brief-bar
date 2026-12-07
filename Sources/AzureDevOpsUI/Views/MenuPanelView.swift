@@ -21,6 +21,8 @@ struct MenuPanelView: View {
     private static let shownGroups: [PRGroup] = [.needsYou, .answered, .failing, .ready, .toReview, .waiting, .done]
     /// What Needs You's Mark as Seen does, in the popover and on the window's page.
     static let markAsSeenHelp = "You've seen these: what's new moves on, and comments that wait on you stay until you reply, they're resolved, or you remove them"
+    /// What Idle holds, in the popover and on the window's page.
+    static let idleHelp = "Drafts, pull requests without recent activity, reviews you've approved, and those you declined that you watch"
 
     /// By Mission is a window's page's only: here, by status.
     private var shownOrder: PROrder {
@@ -151,7 +153,7 @@ struct MenuPanelView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     FoldingSectionHeading(title: "Idle", count: idle.count, isExpanded: $showIdle)
                         .padding(.horizontal, 8)
-                        .help("Drafts, pull requests without recent activity, and reviews you've approved or declined")
+                        .help(Self.idleHelp)
                     if showIdle {
                         ForEach(idle) { item in
                             PullRequestRow(item: item, compact: true, showsCreated: shownOrder.isByDate)

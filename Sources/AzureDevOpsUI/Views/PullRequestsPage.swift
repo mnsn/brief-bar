@@ -317,7 +317,7 @@ struct PullRequestsPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 FoldingSectionHeading(title: "Idle", count: idle.count, isExpanded: $showIdle)
                     .padding(.horizontal, 4)
-                    .help("Drafts, pull requests without recent activity, and reviews you've approved or declined")
+                    .help(MenuPanelView.idleHelp)
                 if showIdle {
                     VStack(spacing: 0) {
                         ForEach(idle) { item in

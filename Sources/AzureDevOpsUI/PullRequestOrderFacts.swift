@@ -6,15 +6,15 @@ import CopilotTasks
 import Foundation
 
 /// Tells Pull Request Order what Azure DevOps shows, while it's on: the pull requests the list read, the ones Done keeps a
-/// day included, merged or abandoned, for what BriefBar sees become of them; with their branches, repositories and
-/// authors, what each means for you now, how each looks and opens, as its row does; what each one's stage is worked out
-/// from (`stageFacts`), with the Copilot tasks BriefBar sent on it and the account it was read with, whose stages you set
-/// and choices for Up Next apply, and the organizations whose lists it read, which a pull request you chose has left once
-/// they don't have it, unless it's one BriefBar reads by its link and hasn't yet; and, with Show Links on too, the stories
-/// and work items each is for, by reference, with those stories and work items, for their titles. Only Show Links reads
-/// more from Azure DevOps for it, the stories (`WorkLinksStore`). As the list doesn't read which branches are forks' or
-/// which is a repository's default, a pull request that targets another's branch goes after it only when the same person
-/// opened both.
+/// day included, merged or abandoned, for what BriefBar sees become of them, but reviews you declined that it doesn't list;
+/// with their branches, repositories and authors, what each means for you now, how each looks and opens, as its row does;
+/// what each one's stage is worked out from (`stageFacts`), with the Copilot tasks BriefBar sent on it and the account it
+/// was read with, whose stages you set and choices for Up Next apply, and the organizations whose lists it read, which a
+/// pull request you chose has left once they don't have it, unless it's one BriefBar reads by its link and hasn't yet;
+/// and, with Show Links on too, the stories and work items each is for, by reference, with those stories and work items,
+/// for their titles. Only Show Links reads more from Azure DevOps for it, the stories (`WorkLinksStore`). As the list
+/// doesn't read which branches are forks' or which is a repository's default, a pull request that targets another's
+/// branch goes after it only when the same person opened both.
 @MainActor
 final class PullRequestOrderFacts {
     private let order: PullRequestOrder
@@ -148,12 +148,14 @@ final class PullRequestOrderFacts {
     // MARK: What an order sees
 
     /// Every pull request the list read, as an order sees it, with what it means for you now, as its group counts it, and,
-    /// while they're read, the stories it's for.
+    /// while they're read, the stories it's for; but a review you declined while the list doesn't show it, which, as one
+    /// you're not on, is in none of your missions.
     static func pullRequests(
         _ records: [PRRecord], items: [PRSnapshot], showToReview: Bool, stories: WorkLinksStore.Stories = WorkLinksStore.Stories()
     ) -> [OrderPullRequest] {
         let groups = Dictionary(items.map { ($0.key, $0.group) }, uniquingKeysWith: { first, _ in first })
         return records.compactMap { record in
+            if record.youDeclined, groups[record.id] == nil { return nil }
             var seen = pullRequest(record.pullRequest, attention: groups[record.id]?.state(showToReview: showToReview))
             if stories.areRead {
                 let key = PRKey(record.id.organization.lowercased(), record.id.number)

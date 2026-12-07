@@ -263,6 +263,30 @@ import Testing
         #expect(missions.first?.steps.map(\.ref.id) == ["4103", "4104"])
     }
 
+    /// Reviews you declined are in no mission while the list doesn't show them, as pull requests you're not on: once it
+    /// does, as while you watch them, they are again.
+    @Test func reviewsYouDeclinedAreInNoMissionWhileTheListDoesntShowThem() throws {
+        let sam = Person(id: "6f1c1a52-0000-4000-8000-00000000b001", name: "Sam Rivera")
+        let records = [
+            Self.pullRequest(4103, from: "sam/totals", author: sam),
+            Self.pullRequest(4104, from: "sam/totals-ui", into: "sam/totals", author: sam),
+        ].map { pullRequest in
+            var pullRequest = pullRequest
+            pullRequest.reviewers = [Reviewer(person: Self.me, vote: .none, hasDeclined: true)]
+            return PRRecord(pullRequest: pullRequest, role: .reviewer, me: Self.me.id)
+        }
+        func missions(_ items: [PRSnapshot]) -> [MissionKey] {
+            let facts = OrderFacts(pullRequests: PullRequestOrderFacts.pullRequests(records, items: items, showToReview: false))
+            return OrderBoard.missions(facts: facts, orders: DeclaredOrders(), evidence: OrderEvidence()).map(\.key)
+        }
+        let now = Date(timeIntervalSince1970: 1_791_100_000)
+        let watched = records.compactMap { PRClassifier.snapshot(for: $0.watched(), seenCutoff: now, dismissedCutoff: now, now: now) }
+
+        #expect(missions([]).isEmpty)
+        #expect(watched.map(\.reason) == [.declined, .declined])
+        #expect(missions(watched) == [.chain(.pullRequest(organization: "contoso", number: 4103))])
+    }
+
     /// Waits for what the main queue delivers, as the facts hear the list change, for as long as a busy machine could
     /// need (`waitLimit`).
     private static func eventually(_ condition: () -> Bool) async -> Bool {
