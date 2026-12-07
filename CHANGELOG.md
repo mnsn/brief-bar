@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.30.0 - 2026-12-07
+
+- **See another sprint.** The Sprint page's title is a menu of your team's sprints: those to come, the one going on and
+  those before it, the latest at the top, the older ones under **Earlier Sprints**. **‹** and **›** after it, or
+  **⌥⌘←** and **⌥⌘→**, go to the sprint before or after. Another sprint shows as the one going on does, with its stories,
+  bugs and tasks by where they stand; its summary says when it ended, or how many days until it starts. **Back to Sprint
+  42**, beside **Everyone** and **Just Mine**, brings back the one going on, as starting BriefBar again or choosing
+  another team does. The sidebar, the widgets, the menu bar and My Work keep to the sprint going on.
+- **All My Open Work.** At the top of the same menu, it shows your open tasks and bugs in every sprint of your team's
+  project, and in none, each under its story: the sprint going on first, then what's left in sprints that are over,
+  in orange, then sprints to come, then no sprint. A story whose other tasks are all closed lists them too, crossed out,
+  as yours are all that's left of it. With **Make Changes in Azure DevOps** on, a task or bug of yours outside the
+  sprint moves to it, or to the next, from its menu, as on My Work, once you confirm, with **Undo**.
+- **After this update, Azure DevOps asks you once to look at what it reads, and waits until you have.** Azure DevOps
+  reads your team's other sprints, and your open work in every sprint, while you show them on the Sprint page.
+
 ## 0.29.1 - 2026-11-29
 
 - **See whose pull request it is.** One that isn't yours, a review or one someone sent you, shows its author wherever it

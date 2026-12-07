@@ -153,7 +153,12 @@ package final class AzureDevOpsSource: BriefBarSource {
     /// messages that name a pull request only by its title, kept in memory only; and, with a Copilot model chosen for
     /// its Check Titles, each of those messages sent to GitHub Copilot, one premium request each, in a session the
     /// Copilot CLI keeps.
-    nonisolated package static let descriptionVersion = 39
+    /// 40: while the Sprint page is on screen in BriefBar's window, your team's sprints, past, current and future, with
+    /// their dates, read again every hour; another of them you choose there, with its stories, bugs and tasks; and, for
+    /// All My Open Work, your open tasks and bugs in your team's project, in any sprint or none, through Azure DevOps'
+    /// Assigned to me query, with the stories and bugs they're under and every work item under those, wherever it is,
+    /// kept in memory only.
+    nonisolated package static let descriptionVersion = 40
 
     package let id = SourceID.azureDevOps
     package let name = "Azure DevOps"
