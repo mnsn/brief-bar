@@ -207,6 +207,29 @@ import Testing
         #expect(work.leftBehind == 4)
     }
 
+    /// Only what's open is your open work: one of yours outside the sprint that BriefBar closed, which your work outside it keeps
+    /// until it's read again, isn't, as a task of the sprint's that's closed isn't; and a story that was removed is no card, as
+    /// the sprint's board has none, your open tasks under it going with those under no story known.
+    @Test func leavesOutWhatsClosedAndStoriesThatWereRemoved() {
+        let removed = Self.item(30, "User Story", state: "Removed", who: People.sam, rank: 1)
+        var outside = OutsideWork(items: [
+            Self.item(10, state: "Active", rank: 4, in: "Shop\\Sprint 5"), Self.item(31, parent: 30, rank: 5, in: "Shop\\Sprint 5"),
+        ], sprintPath: "Shop\\Sprint 7", readAt: t(0))
+        var closed = outside.items[0]
+        closed.state = "Closed"
+        closed.category = .completed
+        outside = outside.changingState(closed)
+        #expect(outside.items.count == 2)
+        let stories = StoryTasks(
+            stories: [removed.key: removed], tasks: [removed.key: [Self.item(31, parent: 30, rank: 1)]], readAt: t(0)
+        )
+        let work = AllMyWork.make(board: nil, outside: outside, stories: stories, sprints: nil, now: t(0), calendar: WorkFixture.utc)
+        #expect(work.items.map(\.id) == [31])
+        #expect(work.groups.map(\.count) == [1])
+        #expect(work.groups.first?.rows.map { $0.parent?.id } == [nil])
+        #expect(work.groups.first?.rows.first?.tasks.map(\.id) == [31])
+    }
+
     // MARK: Reading
 
     private func engine(_ server: StubServer) -> SprintEngine {
@@ -327,5 +350,44 @@ import Testing
         await engine.setConfiguration(SprintEngine.Configuration(organizations: [Fixture.org], team: WorkFixture.otherTeam))
         snapshot = await engine.currentSnapshot()
         #expect(snapshot.sprints == nil && snapshot.browsed == nil && snapshot.browseProblem == nil)
+    }
+
+    /// The page no longer wants what a refresh is about to read for it, as its window left it while a widget keeps the sprint
+    /// read, or it shows something else since: what the page wanted is asked again before each request, and nothing more is
+    /// read for it. Held: the team's sprints, then the stories of your open work.
+    @Test func stopsReadingForThePageOnceItNoLongerWantsIt() async throws {
+        let six = Sprint(try Fixture.decode(ADOIteration.self, Self.iteration(6, start: "2026-09-28", finish: "2026-10-11")))
+        // Who's signed in, your teams, the sprint, your identity, the board's setup, the sprint's work items and their fields;
+        // then, with your work outside the sprint, the query and what it lists; then the team's sprints, then the stories.
+        for (wanted, outside, holdAt, then) in [
+            (SprintEngine.PageReads(sprint: six), false, 8, nil as SprintEngine.PageReads?),
+            (SprintEngine.PageReads(stories: true), true, 11, SprintEngine.PageReads()),
+        ] {
+            let server = StubServer()
+            serve(server)
+            let tokens = HeldTokens(server.id, holdAt: holdAt)
+            let engine = SprintEngine(
+                client: server.client(tokens: tokens),
+                configuration: SprintEngine.Configuration(organizations: [Fixture.org], team: WorkFixture.team), now: { t(0) },
+                calendar: WorkFixture.utc
+            ) { _ in }
+            await engine.setReadsOutside(outside)
+            await engine.setPage(wanted)
+            let refresh = Task { await engine.refreshNow() }
+            try await waitUntilHeld(tokens)
+            await engine.setPage(then)
+            await tokens.release()
+            await refresh.value
+            let last = try #require(server.requests.last?.url)
+            if wanted.stories {
+                #expect(last.query?.contains("$expand=relations") == true)
+                #expect(await engine.currentSnapshot().stories == nil)
+            } else {
+                #expect(last.path.hasSuffix("/teamsettings/iterations"))
+                #expect(!server.requests.contains { $0.url?.path.contains("/iterations/i6/workitems") == true })
+                #expect(await engine.currentSnapshot().browsed == nil)
+            }
+            #expect(await engine.currentSnapshot().problem == nil)
+        }
     }
 }

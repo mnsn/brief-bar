@@ -127,6 +127,89 @@ import Testing
         #expect(sprint.board?.item(key) == nil)
     }
 
+    /// With no sprint going on, a change of a task's state on another sprint's board takes the category that board maps the
+    /// state Azure DevOps answered with to, as its menu offered it: a custom state that's done is done.
+    @Test func aChangeOnAnotherSprintsBoardTakesTheCategoryItsBoardMaps() async throws {
+        let settings = AppSettings(defaults: MemoryDefaults())
+        settings.makesChanges = true
+        let store = PRStore(settings: settings, summarizer: .withoutModel, mode: .live)
+        let sprint = SprintStore(settings: settings, mode: .live, client: store.client)
+        let previous = try sprintNamed("Sprint 41")
+        let task = WorkItem(
+            id: 7001, organization: DemoData.organization, project: DemoData.team.projectName, type: "Task", title: "Ship the cart",
+            state: "Active", category: .inProgress, assignedTo: DemoData.me, rank: 1
+        )
+        let board = SprintBoard(
+            team: DemoData.team, sprint: previous, rows: [SprintBoard.Row(parent: nil, tasks: [task])], me: DemoData.me.id,
+            stateCategories: ["Task": ["New": "Proposed", "Active": "InProgress", "Shipped": "Completed"]]
+        )
+        sprint.show(.sprint(previous))
+        sprint.setPageVisible(true, for: "window")
+        sprint.receive(SprintSnapshot(hasLoaded: true, browsed: board))
+        let states = StateChanges(sprint: sprint, settings: settings, client: store.client)
+        states.send = { write, _, _ in
+            guard case .setState(let key, _, let state) = write else { throw ADOError.http(400) }
+            return .workItem(try ADOJSON.decoder().decode(ADOWorkItem.self, from: JSONSerialization.data(withJSONObject: [
+                "id": key.id, "rev": 2,
+                "fields": ["System.Id": key.id, "System.State": state, "System.ChangedDate": "2030-01-01T10:00:00Z"],
+            ] as [String: Any])))
+        }
+        #expect(states.choices(for: task).map(\.name) == ["New", "Active", "Shipped"])
+        #expect(await states.change(task, to: "Shipped"))
+        #expect(sprint.browsed?.item(task.key)?.category == .completed)
+    }
+
+    /// The menu bar's and the widget's Open Task Board open the sprint going on's, whatever the page shows; the page's ↗ opens
+    /// what it shows.
+    @Test func openTaskBoardKeepsToTheSprintGoingOn() throws {
+        let sprint = live()
+        let current = try #require(sprint.board)
+        let board = current.team.taskboardURL(sprint: current.sprint)
+        #expect(sprint.boardURL == board && sprint.pageURL == board)
+        let previous = try sprintNamed("Sprint 41")
+        sprint.show(.sprint(previous))
+        #expect(sprint.boardURL == board)
+        #expect(sprint.pageURL == current.team.taskboardURL(sprint: previous))
+        sprint.show(.allMyWork)
+        #expect(sprint.boardURL == board)
+        #expect(sprint.pageURL == current.team.assignedToMeURL)
+    }
+
+    /// Another sprint's board, read before, that couldn't be read again shows with why; the sprint going on doesn't take it.
+    @Test func aChosenSprintsOwnFailureShowsWithItsBoard() throws {
+        let sprint = live()
+        let previous = try sprintNamed("Sprint 41")
+        sprint.show(.sprint(previous))
+        let failed = PulseProblem.unreachable("Azure DevOps answered with HTTP 500.")
+        sprint.receive(SprintSnapshot(
+            board: sprint.board, hasLoaded: true, outside: sprint.outside, account: "tenant/robin", sprints: sprint.sprints,
+            browsed: DemoData.sprintBoard(for: previous, now: Self.now), browseProblem: failed, stories: sprint.stories
+        ))
+        #expect(sprint.pageBoard?.sprint == previous)
+        #expect(sprint.pageProblem == failed)
+        sprint.show(.current)
+        #expect(sprint.pageProblem == nil)
+    }
+
+    /// The details follow the newest of what several reads have of a work item, as one may no longer be read, such as your work
+    /// outside the sprint once the page shows another sprint, where it stood first.
+    @Test func theDetailsFollowTheNewestCopyOfAWorkItem() {
+        #expect(WorkItemDetailsStore.merged([nil, nil]) == nil)
+        #expect(WorkItemDetailsStore.merged([nil, []]) == [])
+        let stale = WorkItem(
+            id: 7001, organization: DemoData.organization, project: DemoData.team.projectName, type: "Task", title: "Ship the cart",
+            state: "New", category: .proposed, rank: 1, changedAt: Self.now.addingTimeInterval(-3_600)
+        )
+        var fresh = stale
+        fresh.state = "Active"
+        fresh.category = .inProgress
+        fresh.changedAt = Self.now
+        var other = stale
+        other.id = 7002
+        #expect(WorkItemDetailsStore.merged([[stale, other], [fresh], nil]) == [fresh, other])
+        #expect(WorkItemDetailsStore.merged([[fresh], [stale]]) == [fresh])
+    }
+
     // MARK: What it says
 
     private func sprint(from start: Int, days: Int = 14) -> Sprint {

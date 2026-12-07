@@ -525,10 +525,12 @@ public actor SprintEngine {
         board = read
     }
 
-    /// A sprint of the team's, with its work items, as its board: two requests, and one more per 200 work items.
-    private func board(of team: TeamRef, sprint: Sprint) async throws -> SprintBoard {
+    /// A sprint of the team's, with its work items, as its board: two requests, and one more per 200 work items. Each of
+    /// those requests goes only while `wanted` still wants it, which throws `NoLongerWanted` otherwise.
+    private func board(of team: TeamRef, sprint: Sprint, while wanted: () -> Bool = { true }) async throws -> SprintBoard {
         let me = try await identity(in: team.organization)
         let setup = try await boardSetup(of: team)
+        guard wanted() else { throw NoLongerWanted() }
         let relations = try await get(
             ADOEndpoint.iterationWorkItems(team: team, iterationId: sprint.id), as: ADOIterationWorkItems.self
         ).workItemRelations.elements
@@ -541,6 +543,7 @@ public actor SprintEngine {
         }
         var items: [WorkItem] = []
         for start in stride(from: 0, to: ids.count, by: Self.batchSize) {
+            guard wanted() else { throw NoLongerWanted() }
             let batch = Array(ids[start..<min(start + Self.batchSize, ids.count)])
             let list = try await get(ADOEndpoint.workItems(organization: team.organization, ids: batch), as: ADOList<ADOWorkItem>.self)
             items += list.value.map { WorkItem(organization: team.organization, project: team.projectName, $0, categories: setup.categories) }
@@ -550,6 +553,10 @@ public actor SprintEngine {
             portfolioTypes: setup.portfolioTypes, levels: setup.levels, stateCategories: setup.categories
         )
     }
+
+    /// A read for the Sprint page that it no longer wants, as its window left it or it shows something else since: nothing
+    /// more is read for it, and what was read for it stays as it was.
+    private struct NoLongerWanted: Error {}
 
     /// Whether the team is still the one to show: the one you chose, or, when you haven't, the one being found for you.
     private func isChosen(_ team: TeamRef) -> Bool {
@@ -562,12 +569,14 @@ public actor SprintEngine {
     /// as each refresh goes: the team's sprints, again every hour; the board of another sprint it shows; and, for All My
     /// Open Work, the stories your open work is under, with all their tasks. What can't be read keeps what was read before,
     /// saying why where the page shows it; but Azure DevOps asking to slow down, or the read stopping, ends the refresh, as
-    /// for the sprint.
+    /// for the sprint. What the page wants is asked again before each request, as it may have changed while one was under
+    /// way, as when its window left the page while a widget keeps the sprint read: nothing more is read for what it no
+    /// longer wants.
     private func readPage(of team: TeamRef, at date: Date) async throws {
-        guard let page else { return }
+        guard page != nil else { return }
         try await readSprintList(of: team, at: date)
-        if let sprint = page.sprint { try await readBrowsed(sprint, of: team) }
-        if page.stories { try await readStories(of: team, at: date) }
+        if let sprint = page?.sprint { try await readBrowsed(sprint, of: team) }
+        if page?.stories == true { try await readStories(of: team, at: date) }
     }
 
     /// The team's sprints, past, current and future, with one request, again once they're an hour old, as the sprint going on
@@ -587,10 +596,12 @@ public actor SprintEngine {
     /// is: one you chose since, or another team, takes nothing of what this read; what fails says why, keeping what was read.
     private func readBrowsed(_ sprint: Sprint, of team: TeamRef) async throws {
         do {
-            let read = try await board(of: team, sprint: sprint)
+            let read = try await board(of: team, sprint: sprint) { self.isChosen(team) && self.page?.sprint?.id == sprint.id }
             guard isChosen(team), page?.sprint?.id == sprint.id else { return }
             browsed = read
             browseProblem = nil
+        } catch is NoLongerWanted {
+            return
         } catch let error as ADOError {
             if case .throttled = error { throw error }
             guard isChosen(team), page?.sprint?.id == sprint.id else { return }
@@ -601,7 +612,7 @@ public actor SprintEngine {
     /// The stories your open work is under, those of your tasks on the sprint's board and outside it, with every work item
     /// under each, wherever it is, for All My Open Work: the stories with their links, 200 a request, which bring all their
     /// fields, then what's under them, 200 a request, with their iterations. Those read before stay when they can't be read
-    /// again, saying why.
+    /// again, saying why, and when the page no longer wants them before the read ends, which stops there.
     private func readStories(of team: TeamRef, at date: Date) async throws {
         do {
             let setup = try await boardSetup(of: team)
@@ -609,6 +620,7 @@ public actor SprintEngine {
             var stories: [WorkItemKey: WorkItem] = [:]
             var children: [WorkItemKey: [Int]] = [:]
             for start in stride(from: 0, to: parents.count, by: Self.batchSize) {
+                guard isChosen(team), page?.stories == true else { return }
                 let batch = Array(parents[start..<min(start + Self.batchSize, parents.count)])
                 let list = try await get(
                     ADOEndpoint.workItemRelations(organization: team.organization, ids: batch), as: ADOList<ADOWorkItemAndRelations>.self
@@ -622,6 +634,7 @@ public actor SprintEngine {
             let ids = Set(children.values.joined()).sorted()
             var tasks: [Int: WorkItem] = [:]
             for start in stride(from: 0, to: ids.count, by: Self.batchSize) {
+                guard isChosen(team), page?.stories == true else { return }
                 let batch = Array(ids[start..<min(start + Self.batchSize, ids.count)])
                 let list = try await get(
                     ADOEndpoint.workItems(organization: team.organization, ids: batch, fields: ADOWorkItem.fieldNamesWithIteration),

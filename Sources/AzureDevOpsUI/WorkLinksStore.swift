@@ -348,13 +348,15 @@ final class WorkLinksStore {
         for record in store.records {
             pullRequests[record.id] = LinkEngine.Place(projectId: record.pullRequest.projectId, repositoryId: record.pullRequest.repositoryId)
         }
-        let listed = Set(store.items.map(\.key.linkRef)).union(shownItems.map(\.linkRef))
+        let listed = Set(store.items.map(\.key.linkRef)).union(sprintItems.map(\.linkRef))
         let lookups = Self.lookups(links.linked([.workItem, .pullRequest]).union(mapNames(listed: listed)), listed: listed)
         let wantsStories = order?.isOn == true
         return LinkEngine.Inputs(
             pullRequests: pullRequests,
-            sprintItems: Set(shownItems.map { WorkItemKey($0.organization, $0.id) }),
+            sprintItems: Set(sprintItems.map(\.key)),
             sprintShows: sprint.isShowing,
+            // Whose pull requests it reads too, for the page's cards, but which change nothing else.
+            pageItems: Set(shownItems.map(\.key)).subtracting(sprintItems.map(\.key)),
             workItemLookups: lookups.workItems,
             pullRequestLookups: lookups.pullRequests,
             wantsStories: wantsStories,
@@ -548,8 +550,9 @@ final class WorkLinksStore {
 
     /// The sprint's work items, with yours outside it while My Work or the Sprint page shows their cards, and what the Sprint
     /// page shows besides (`SprintStore.pageItems`): another sprint's, or the stories of your open work with their tasks.
-    /// Show Links reads their pull requests, and tells what they are, as it does the sprint's; but what's in the stories My
-    /// Work names, and the Map's parents, come from the sprint and what's linked alone, whatever the page shows.
+    /// Show Links reads their pull requests, and tells what they are, as it does the sprint's; but the engine reads those the
+    /// page alone shows as page items (`LinkEngine.Inputs.pageItems`), so what's in the stories My Work names, the Map's
+    /// parents and its dependencies come from the sprint and what's linked alone, whatever the page shows.
     private var shownItems: [WorkItem] {
         let items = sprintItems
         let page = sprint.pageItems

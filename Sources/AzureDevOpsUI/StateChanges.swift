@@ -338,7 +338,7 @@ final class StateChanges: ObservableObject {
         guard lifetime == self.lifetime else { return }
         if let item = item(change.key) {
             let changed = item.changing(
-                state: change.to, answer: answer, at: now(), categories: sprint.board?.categories(of: item.type)
+                state: change.to, answer: answer, at: now(), categories: (sprint.board ?? sprint.browsed)?.categories(of: item.type)
             )
             // On the sprint's board, or among your work outside it, it's there at once, and the engine keeps it so over a
             // read that started before, and reads the sprint again; one it doesn't have, the sprint is read again for all the

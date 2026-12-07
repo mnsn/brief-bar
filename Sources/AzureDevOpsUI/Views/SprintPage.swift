@@ -174,13 +174,13 @@ struct SprintPage: View {
         CopilotRunsMenu()
 
         Button {
-            sprint.openBoard()
+            sprint.openPage()
         } label: {
             ControlLabel(nil, systemImage: "arrow.up.forward.app")
         }
         .glassButtonStyle()
         .help(SprintPageText.openHelp(sprint.pageShows))
-        .disabled(sprint.pageShows == .current ? sprint.board == nil : (sprint.board?.team ?? settings.sprintTeam) == nil)
+        .disabled(sprint.pageURL == nil)
     }
 
     @ViewBuilder
@@ -191,7 +191,7 @@ struct SprintPage: View {
         case .sprint(let shown):
             if let board = sprint.pageBoard, let visible = sprint.shownBoard {
                 boardContent(board, shown: visible)
-            } else if let problem = sprint.browseProblem ?? sprint.problem {
+            } else if let problem = sprint.pageProblem {
                 // Why it couldn't be read, or why the refresh that would read it stopped before it, as when you're signed out.
                 PageScroll {
                     ProblemView(problem: problem) { store.signIn(for: problem) }
@@ -238,7 +238,7 @@ struct SprintPage: View {
     private func boardContent(_ board: SprintBoard, shown: SprintBoard) -> some View {
         PageScroll {
             VStack(alignment: .leading, spacing: 22) {
-                if let problem = sprint.problem {
+                if let problem = sprint.pageProblem {
                     ProblemView(problem: problem) { store.signIn(for: problem) }
                 }
                 SprintHero(board: shown, mine: board, sprint: board.sprint, now: store.now)

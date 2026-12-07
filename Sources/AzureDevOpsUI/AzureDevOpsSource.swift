@@ -399,12 +399,12 @@ package final class AzureDevOpsSource: BriefBarSource {
             order: services.pullRequestOrder
         )
         // What shows of a work item follows your work outside the sprint too, and what the Sprint page shows besides: another
-        // sprint's board, and the stories of your open work.
+        // sprint's board, and the stories of your open work; of one more than one has, the newest, as one may no longer be
+        // read, such as your work outside the sprint once the page shows another sprint.
         let details = WorkItemDetailsStore(
             mode: store.mode, client: store.client, board: sprint.$board.eraseToAnyPublisher(),
-            outside: sprint.$outside.combineLatest(sprint.$browsed, sprint.$stories).map { outside, browsed, stories -> [WorkItem]? in
-                guard outside != nil || browsed != nil || stories != nil else { return nil }
-                return (outside?.items ?? []) + (browsed?.items ?? []) + (stories?.items ?? [])
+            outside: sprint.$outside.combineLatest(sprint.$browsed, sprint.$stories).map { outside, browsed, stories in
+                WorkItemDetailsStore.merged([outside?.items, browsed?.items, stories?.items])
             }.eraseToAnyPublisher()
         )
         details.hasPage = { [services] in services.hasPage(.azureDevOpsSprint) }

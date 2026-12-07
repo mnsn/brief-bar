@@ -95,6 +95,13 @@ final class SprintStore: ObservableObject {
         }
     }
 
+    /// Why what the page shows couldn't be read, or why the refresh that reads it stopped: for another sprint, its own failure
+    /// first, as its board, read before, stays and shows.
+    var pageProblem: PulseProblem? {
+        if case .sprint = pageShows, let browseProblem { return browseProblem }
+        return problem
+    }
+
     /// The sprint the page shows in place of the one going on; nil for that one, and for All My Open Work.
     var browsedSprint: Sprint? {
         if case .sprint(let sprint) = pageShows { return sprint }
@@ -274,6 +281,8 @@ final class SprintStore: ObservableObject {
         if case .sprint(let sprint) = shows, sprint.id == board?.sprint.id { shows = .current }
         guard shows != pageShows else { return }
         pageShows = shows
+        // The last one's failure isn't this one's, as the engine forgets it too.
+        browseProblem = nil
         if mode == .demo { loadDemoPage() }
         updatePage()
     }
@@ -335,17 +344,31 @@ final class SprintStore: ObservableObject {
         return items.first { $0.copilotTask.reference.matches(reference) }?.title
     }
 
-    /// Opens what the page shows in Azure DevOps: the sprint's task board, the one going on or the one you chose; for All My
-    /// Open Work, the team's project's work items assigned to you.
+    /// The task board of the sprint going on, in Azure DevOps: what Open Task Board opens, in the menu bar's list and the
+    /// widget, whatever the Sprint page shows.
+    var boardURL: URL? {
+        board.map { $0.team.taskboardURL(sprint: $0.sprint) }
+    }
+
     func openBoard() {
-        guard let team = board?.team ?? settings.sprintTeam else { return }
+        guard let boardURL else { return }
+        AzureDevOps.open(boardURL)
+    }
+
+    /// What the Sprint page shows, in Azure DevOps, as its ↗ opens it: the task board of the sprint going on, or of the one
+    /// you chose; for All My Open Work, the work items assigned to you in the team's project.
+    var pageURL: URL? {
+        let team = board?.team ?? settings.sprintTeam
         switch pageShows {
-        case .allMyWork: AzureDevOps.open(team.assignedToMeURL)
-        case .sprint(let sprint): AzureDevOps.open(team.taskboardURL(sprint: sprint))
-        case .current:
-            guard let board else { return }
-            AzureDevOps.open(team.taskboardURL(sprint: board.sprint))
+        case .current: return boardURL
+        case .sprint(let sprint): return team?.taskboardURL(sprint: sprint)
+        case .allMyWork: return team?.assignedToMeURL
         }
+    }
+
+    func openPage() {
+        guard let pageURL else { return }
+        AzureDevOps.open(pageURL)
     }
 
     // MARK: Moving your work to another sprint

@@ -327,7 +327,10 @@ public struct AllMyWork: Sendable, Equatable {
                 mine.append((item, board.sprint.path, parents.contains(item.key)))
             }
         }
-        for item in outside?.items ?? [] where seen.insert(item.key).inserted {
+        // Those that are open, as a read of them has them (`OutsideWork.yours`): one BriefBar closed or resolved since stays among
+        // your work outside the sprint until it's read again, for Undo, but it isn't open work.
+        for item in outside?.items ?? [] where item.category == .proposed || item.category == .inProgress {
+            guard seen.insert(item.key).inserted else { continue }
             mine.append((item, item.iteration ?? "", !taskTypes.contains(item.type.lowercased())))
         }
         let yours = Set(mine.map(\.item.key))
@@ -445,8 +448,11 @@ public struct AllMyWork: Sendable, Equatable {
         return rows
     }
 
-    /// A story or bug as the sprint's board has it, the freshest, else as what was read of the stories has it.
+    /// A story or bug as the sprint's board has it, the freshest, else as what was read of the stories has it; not one that
+    /// was removed, which the board leaves out too, its tasks going with those under no story known.
     private static func storyItem(_ key: WorkItemKey, board: SprintBoard?, stories: StoryTasks?) -> WorkItem? {
-        board?.rows.first { $0.parent?.key == key }?.parent ?? stories?.stories[key]
+        if let onBoard = board?.rows.first(where: { $0.parent?.key == key })?.parent { return onBoard }
+        guard let story = stories?.stories[key], story.category != .removed else { return nil }
+        return story
     }
 }
