@@ -118,7 +118,8 @@ struct SprintPage: View {
         let list = sprint.sprints
         let previous = list?.before(shownSprint, now: store.now)
         let next = list?.after(shownSprint, now: store.now)
-        return SprintStepper(previous: previous, next: next) { target in
+        let unknown = list == nil ? SprintPageText.sprintsUnknown(sprint.sprintsProblem) : nil
+        return SprintStepper(previous: previous, next: next, unknown: unknown) { target in
             withAnimation(.easeOut(duration: 0.2)) { sprint.show(.sprint(target)) }
         }
     }
@@ -402,6 +403,30 @@ enum SprintPageText {
         }
     }
 
+    /// What the title's menu, and ‹ ›, say while the team's sprints aren't known: that they're being read, or why they couldn't
+    /// be, until a read gets them.
+    static func sprintsUnknown(_ problem: String?) -> String {
+        problem.map { "Couldn't read your team's sprints. \($0)" } ?? "Reading your team's sprints…"
+    }
+
+    /// How many of your open work items are where, as All My Open Work's summary says it: "4 in Sprint 42", "3 left in sprints
+    /// that are over", "1 in sprints to come", "2 in other sprints", in iterations whose days aren't known, "2 in no sprint".
+    static func places(_ work: AllMyWork) -> [(place: AllMyWork.Place, text: String)] {
+        func count(_ place: AllMyWork.Place) -> Int {
+            work.groups.filter { $0.place == place }.map(\.count).reduce(0, +)
+        }
+        var lines: [(place: AllMyWork.Place, text: String)] = []
+        if let current = work.groups.first(where: { $0.place == .current }) {
+            lines.append((.current, "\(current.count) in \(current.name)"))
+        }
+        for (place, words) in [(AllMyWork.Place.ended, "left in sprints that are over"), (.upcoming, "in sprints to come"),
+                               (.other, "in other sprints"), (.none, "in no sprint")] {
+            let count = count(place)
+            if count > 0 { lines.append((place, "\(count) \(words)")) }
+        }
+        return lines
+    }
+
     /// A sprint in the title's menu: "Sprint 41 · Oct 24 – Nov 6"; its name alone without dates.
     static func menuItem(_ sprint: Sprint) -> String {
         guard let start = sprint.start, let finish = sprint.finish else { return sprint.name }
@@ -485,6 +510,8 @@ enum SprintDates {
 private struct SprintStepper: View {
     let previous: Sprint?
     let next: Sprint?
+    /// Why neither is known, while the team's sprints aren't: being read, or why they couldn't be.
+    let unknown: String?
     let show: (Sprint) -> Void
 
     var body: some View {
@@ -497,7 +524,7 @@ private struct SprintStepper: View {
             .glassButtonStyle()
             .disabled(previous == nil)
             .keyboardShortcut(.leftArrow, modifiers: [.option, .command])
-            .help(previous.map { "Show \($0.name), the sprint before (⌥⌘←)" } ?? "There's no sprint before this one")
+            .help(previous.map { "Show \($0.name), the sprint before (⌥⌘←)" } ?? unknown ?? "There's no sprint before this one")
             .accessibilityLabel(previous.map { "Show \($0.name)" } ?? "Previous sprint")
             Button {
                 if let next { show(next) }
@@ -507,7 +534,7 @@ private struct SprintStepper: View {
             .glassButtonStyle()
             .disabled(next == nil)
             .keyboardShortcut(.rightArrow, modifiers: [.option, .command])
-            .help(next.map { "Show \($0.name), the sprint after (⌥⌘→)" } ?? "There's no sprint after this one")
+            .help(next.map { "Show \($0.name), the sprint after (⌥⌘→)" } ?? unknown ?? "There's no sprint after this one")
             .accessibilityLabel(next.map { "Show \($0.name)" } ?? "Next sprint")
         }
         .controlSize(.small)
@@ -569,7 +596,7 @@ private struct SprintTitleMenu: View {
                     item(current)
                 }
             }
-            Text("Reading your team's sprints…")
+            Text(SprintPageText.sprintsUnknown(sprint.sprintsProblem))
         }
     }
 
@@ -655,11 +682,11 @@ private struct AllMyWorkHero: View {
 
     private var places: some View {
         VStack(alignment: .leading, spacing: 5) {
-            ForEach(lines, id: \.text) { line in
+            ForEach(SprintPageText.places(work), id: \.text) { line in
                 HStack(spacing: 6) {
-                    Image(systemName: line.symbol)
+                    Image(systemName: SectionTitle.symbol(of: line.place))
                         .font(size: 11.5, weight: .semibold)
-                        .foregroundStyle(line.color)
+                        .foregroundStyle(SectionTitle.color(of: line.place))
                         .frame(width: 16)
                     Text(line.text)
                         .font(size: 12.5, weight: line.place == .ended ? .semibold : .regular)
@@ -667,31 +694,6 @@ private struct AllMyWorkHero: View {
                 }
             }
         }
-    }
-
-    /// How many of yours are where: "4 in Sprint 42", "3 left in sprints that are over", "1 in sprints to come", "2 in no
-    /// sprint".
-    private var lines: [(place: AllMyWork.Place, symbol: String, color: Color, text: String)] {
-        func count(_ places: Set<AllMyWork.Place>) -> Int {
-            work.groups.filter { places.contains($0.place) }.map(\.count).reduce(0, +)
-        }
-        var lines: [(place: AllMyWork.Place, symbol: String, color: Color, text: String)] = []
-        if let current = work.groups.first(where: { $0.place == .current }) {
-            lines.append((.current, SectionTitle.symbol(of: .current), SectionTitle.color(of: .current), "\(current.count) in \(current.name)"))
-        }
-        let ended = count([.ended])
-        if ended > 0 {
-            lines.append((.ended, SectionTitle.symbol(of: .ended), SectionTitle.color(of: .ended), "\(ended) left in sprints that are over"))
-        }
-        let later = count([.upcoming, .other])
-        if later > 0 {
-            lines.append((.upcoming, SectionTitle.symbol(of: .upcoming), SectionTitle.color(of: .upcoming), "\(later) in sprints to come"))
-        }
-        let none = count([.none])
-        if none > 0 {
-            lines.append((.none, SectionTitle.symbol(of: .none), SectionTitle.color(of: .none), "\(none) in no sprint"))
-        }
-        return lines
     }
 }
 

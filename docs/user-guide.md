@@ -1203,7 +1203,8 @@ change as you do the current one's; its summary says **Sprint is over**, with ho
 **Starts in 5 days**, and **↗** opens its task board. **Back to Sprint 42**, beside **Everyone** and **Just Mine**,
 brings back the one going on. Which sprint shows is the page's own, in memory only: starting BriefBar again, choosing
 another team, or signing in as someone else brings back the one going on, which the sidebar, the widgets, the menu bar
-and My Work always show. With no sprint going on, the menu and **‹ ›** go from today.
+and My Work always show. With no sprint going on, the menu and **‹ ›** go from today. Until your team's sprints are
+read, the menu says so, or why they couldn't be.
 
 **All My Open Work**, at the top of the same menu, shows your open tasks and bugs in every sprint of your team's
 project, and in none, as Azure DevOps' Assigned to me query finds them, with the sprint's: how many are in progress and

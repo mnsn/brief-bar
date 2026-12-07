@@ -3593,20 +3593,24 @@ it is on your Mac.
 
 **Another sprint.** The Sprint page's title is a menu (`PageHeader`'s title menu, `SprintTitleMenu`): **All My Open
 Work**, then the team's sprints, the latest at the top: the three to come soonest, the one going on, the four before it,
-and the rest under **Earlier Sprints** (`TeamSprintList.sections`), each with its dates. They're those Azure DevOps lists
-for the team, past, current and future (`ADOEndpoint.teamIterations`), read with one GET as a window's page comes on
-screen, again every hour while one shows it, and kept in memory only (`SprintEngine.setPage`, `readSprintList`), in the
-order they come: by their first days, those without dates as Azure DevOps lists them, any it says the team is past first,
-the others last (`TeamSprintList`). **‹ ›** after the title, and ⌥⌘← ⌥⌘→, show the one before or after the one shown;
-with none going on, the last that started before today, or the first to start after it (`TeamSprintList.before`,
-`after`, `SprintStepper`). Another sprint's board is read as the current one's, with two requests and one more per 200
-work items, each refresh while a window shows it (`PageReads.sprint`, `readBrowsed`), one you chose since taking nothing
-of a read that was under way; it shows as the current one does, its summary saying it's over, with a full gray ring, or
-how many days until it starts (`SprintPageText.timeHeadline`), and its work items' details and states work as the
-current sprint's do (`SprintStore.pageItem`, `StateChanges.item`). Which sprint shows is the page's own, in memory only
-(`SprintStore.pageShows`): the one going on once BriefBar starts again, you choose another team, someone else signs in,
-or the one chosen becomes the one going on; the sidebar, the widgets, the menu bar, My Work, the agents' tools and the
-command line keep to the one going on. **Back to Sprint 42**, in the header's controls, brings it back.
+and the rest under **Earlier Sprints** (`TeamSprintList.sections`), each with its dates. They're those Azure DevOps
+lists for the team, past, current and future (`ADOEndpoint.teamIterations`), read with one GET as a window's page comes
+on screen, again every hour while one shows it, and kept in memory only (`SprintEngine.setPage`, `readSprintList`);
+until they are, the menu says they're being read, or why they couldn't be, as do **‹ ›**' tips, and they're read again
+each refresh (`SprintSnapshot.sprintsProblem`, `SprintPageText.sprintsUnknown`). They're in the order they come: by
+their first days, those without dates as Azure DevOps lists them, any it says the team is past first, the others last
+(`TeamSprintList`). **‹ ›** after the title, and ⌥⌘← ⌥⌘→, show the one before or after the one shown; with none going
+on, the last that started before today, or the first to start after it, those without dates where Azure DevOps says the
+team is, past them or not (`TeamSprintList.before`, `after`, `laterFrom`, `SprintStepper`). Another sprint's board is
+read as the current one's, with two requests and one more per 200 work items, each refresh while a window shows it
+(`PageReads.sprint`, `readBrowsed`), one you chose since taking nothing of a read that was under way; it shows as the
+current one does, its summary saying it's over, with a full gray ring, or how many days until it starts
+(`SprintPageText.timeHeadline`), and its work items' details and states work as the current sprint's do, a change of
+state going from the newest copy BriefBar read of one (`SprintStore.pageItem`, `StateChanges.item`). Which sprint shows
+is the page's own, in memory only (`SprintStore.pageShows`): the one going on once BriefBar starts again, you choose
+another team, someone else signs in, or the one chosen becomes the one going on; the sidebar, the widgets, the menu bar,
+My Work, the agents' tools and the command line keep to the one going on. **Back to Sprint 42**, in the header's
+controls, brings it back.
 
 **All My Open Work** shows your open tasks and bugs in every sprint of the team's project, and in none (`AllMyWork`):
 those the sprint's board has that are yours and not done (`SprintBoard.myWork`), and those outside it, through Azure
@@ -3622,7 +3626,8 @@ own work, and each story of yours without tasks; and one for the tasks under no 
 tasks is anyone else's, as what's under it was read, else as the board has it, lists its closed tasks too, crossed out,
 and how many of its tasks are done, which shows only once a card lists some done. Removed ones never show, nor do done
 ones otherwise. Its summary counts yours in progress and to do, the hours left, and where they are, what's in sprints
-that are over in orange (`AllMyWorkHero`).
+that are over in orange, and what's in iterations whose days aren't known as in other sprints, apart from those to come
+(`AllMyWorkHero`, `SprintPageText.places`).
 
 **The board.** The sprint's work items come with their hierarchy: each story or bug, with the tasks
 under it. Which types are tasks comes from the team's settings (a team can track bugs as tasks),

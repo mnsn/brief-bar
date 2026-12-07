@@ -20,6 +20,8 @@ public struct SprintSnapshot: Sendable, Equatable {
     /// The team's sprints, past, current and future, while a window's Sprint page wants them (`SprintEngine.setPage`), as last
     /// read; nil until a read got them.
     public var sprints: TeamSprintList?
+    /// Why the last read of the team's sprints failed, over what was read before, if anything; nil once one didn't.
+    public var sprintsProblem: String?
     /// The board of the sprint the Sprint page shows in place of the one going on, as last read; nil while it shows that one,
     /// or until it's read.
     public var browsed: SprintBoard?
@@ -32,8 +34,8 @@ public struct SprintSnapshot: Sendable, Equatable {
     public init(
         board: SprintBoard? = nil, teams: [TeamRef] = [], foundTeam: TeamRef? = nil, problem: PulseProblem? = nil,
         refreshedAt: Date? = nil, isRefreshing: Bool = false, hasLoaded: Bool = false, outside: OutsideWork? = nil,
-        account: String? = nil, sprints: TeamSprintList? = nil, browsed: SprintBoard? = nil, browseProblem: PulseProblem? = nil,
-        stories: StoryTasks? = nil
+        account: String? = nil, sprints: TeamSprintList? = nil, sprintsProblem: String? = nil, browsed: SprintBoard? = nil,
+        browseProblem: PulseProblem? = nil, stories: StoryTasks? = nil
     ) {
         self.board = board
         self.teams = teams
@@ -45,6 +47,7 @@ public struct SprintSnapshot: Sendable, Equatable {
         self.outside = outside
         self.account = account
         self.sprints = sprints
+        self.sprintsProblem = sprintsProblem
         self.browsed = browsed
         self.browseProblem = browseProblem
         self.stories = stories
@@ -169,6 +172,8 @@ public actor SprintEngine {
     private var page: PageReads?
     /// The team's sprints, as last read, with the ID of the team they're for (`readSprintList`).
     private var sprintList: (team: String, list: TeamSprintList)?
+    /// Why the last read of them failed; nil once one didn't.
+    private var sprintListProblem: String?
     /// The board of the sprint the Sprint page shows in place of the one going on, as last read (`readBrowsed`).
     private var browsed: SprintBoard?
     /// Why it couldn't be read, with the ID of the sprint it's for.
@@ -342,6 +347,7 @@ public actor SprintEngine {
     /// Forgets what was read for the Sprint page besides the sprint going on: the last team's, or the last account's.
     private func forgetPage() {
         sprintList = nil
+        sprintListProblem = nil
         browsed = nil
         browseProblem = nil
         stories = nil
@@ -580,15 +586,19 @@ public actor SprintEngine {
     }
 
     /// The team's sprints, past, current and future, with one request, again once they're an hour old, as the sprint going on
-    /// is: a new one may be added any time. Those read before stay when they can't be.
+    /// is: a new one may be added any time. Those read before stay when they can't be, and they're read again at the next
+    /// refresh; why they couldn't be stays until a read gets them, for the page's menu to say while it has none.
     private func readSprintList(of team: TeamRef, at date: Date) async throws {
         if let known = sprintList, known.team == team.id, date.timeIntervalSince(known.list.readAt) < Self.sprintLifetime { return }
         do {
             let list = try await get(ADOEndpoint.teamIterations(team: team), as: ADOList<ADOIteration>.self)
             guard isChosen(team) else { return }
             sprintList = (team.id, TeamSprintList(list.value, readAt: date))
+            sprintListProblem = nil
         } catch let error as ADOError {
             if case .throttled = error { throw error }
+            guard isChosen(team) else { return }
+            sprintListProblem = error.description
         }
     }
 
@@ -967,7 +977,8 @@ public actor SprintEngine {
         SprintSnapshot(
             board: board, teams: allTeams, foundTeam: configuration.team == nil && foundWithout.isEmpty ? foundTeam : nil, problem: problem,
             refreshedAt: refreshedAt, isRefreshing: isRefreshing, hasLoaded: hasLoaded, outside: outside, account: account,
-            sprints: sprintList?.list, browsed: browsed, browseProblem: browseProblem?.problem, stories: stories
+            sprints: sprintList?.list, sprintsProblem: sprintListProblem, browsed: browsed, browseProblem: browseProblem?.problem,
+            stories: stories
         )
     }
 

@@ -13,10 +13,16 @@ public struct TeamSprintList: Sendable, Equatable {
     public var sprints: [Sprint]
     /// When it was read.
     public var readAt: Date
+    /// Where those without dates that Azure DevOps doesn't say the team is past begin, after those with dates: sprints the
+    /// team hasn't reached, though their days aren't known.
+    public var laterFrom: Int
 
-    public init(sprints: [Sprint], readAt: Date) {
+    /// - Parameter laterFrom: where those without dates that the team hasn't reached begin; by default, right after the last
+    ///   with dates, or after all of them when none has dates.
+    public init(sprints: [Sprint], readAt: Date, laterFrom: Int? = nil) {
         self.sprints = sprints
         self.readAt = readAt
+        self.laterFrom = min(laterFrom ?? sprints.lastIndex(where: { $0.start != nil }).map { $0 + 1 } ?? sprints.count, sprints.count)
     }
 
     public init(_ iterations: [ADOIteration], readAt: Date) {
@@ -36,7 +42,7 @@ public struct TeamSprintList: Sendable, Equatable {
         }
         // By their first day; two that start the same day as Azure DevOps lists them.
         let ordered = dated.enumerated().sorted { ($0.element.day, $0.offset) < ($1.element.day, $1.offset) }.map(\.element.sprint)
-        self.init(sprints: past + ordered + later, readAt: readAt)
+        self.init(sprints: past + ordered + later, readAt: readAt, laterFrom: past.count + ordered.count)
     }
 
     /// Where a sprint is among them: by its ID, else by its path, whatever the case of its letters.
@@ -51,25 +57,24 @@ public struct TeamSprintList: Sendable, Equatable {
     }
 
     /// The sprint before `sprint`, as ‹ goes to it; with none (nil), as when no sprint is going on, the last that's over or
-    /// started before today. Nil when there's none before, or for a sprint it doesn't have.
+    /// started before today, of those with dates, else of those without that Azure DevOps says the team is past. Nil when
+    /// there's none before, or for a sprint it doesn't have.
     public func before(_ sprint: Sprint?, now: Date, calendar: Calendar = .current) -> Sprint? {
         guard let sprint else {
             let today = SprintDay.today(now, calendar: calendar)
-            return sprints.last { SprintDay.number($0.start).map { $0 <= today } ?? false }
+            return sprints.prefix(laterFrom).last { SprintDay.number($0.start).map { $0 <= today } ?? true }
         }
         guard let index = index(of: sprint), index > 0 else { return nil }
         return sprints[index - 1]
     }
 
     /// The sprint after `sprint`, as › goes to it; with none (nil), the first that starts after today, or else the first
-    /// without dates that comes after those with them. Nil when there's none after, or for a sprint it doesn't have.
+    /// without dates that the team hasn't reached (`laterFrom`). Nil when there's none after, or for a sprint it doesn't have.
     public func after(_ sprint: Sprint?, now: Date, calendar: Calendar = .current) -> Sprint? {
         guard let sprint else {
             let today = SprintDay.today(now, calendar: calendar)
             if let next = sprints.first(where: { SprintDay.number($0.start).map { $0 > today } ?? false }) { return next }
-            // Those without dates after the last with them haven't come yet.
-            guard let lastDated = sprints.lastIndex(where: { $0.start != nil }), lastDated + 1 < sprints.count else { return nil }
-            return sprints[lastDated + 1]
+            return laterFrom < sprints.count ? sprints[laterFrom] : nil
         }
         guard let index = index(of: sprint), index + 1 < sprints.count else { return nil }
         return sprints[index + 1]

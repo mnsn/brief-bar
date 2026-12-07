@@ -30,6 +30,8 @@ final class SprintStore: ObservableObject {
     /// The team's sprints, past, current and future, for the page's title menu and its ‹ ›, as last read while a window
     /// showed the page; nil until then.
     @Published private(set) var sprints: TeamSprintList?
+    /// Why the team's sprints couldn't be read, the last time a read of them failed; nil once one didn't.
+    @Published private(set) var sprintsProblem: String?
     /// The board of the sprint the page shows in place of the one going on, as last read; nil while it's read, and while the
     /// page shows the one going on.
     @Published private(set) var browsed: SprintBoard?
@@ -216,6 +218,10 @@ final class SprintStore: ObservableObject {
             outside = snapshot.outside
         }
         if sprints != snapshot.sprints { sprints = snapshot.sprints }
+        if sprintsProblem != snapshot.sprintsProblem {
+            if let problem = snapshot.sprintsProblem { Log.app.error("Sprint: your team's sprints: \(problem, privacy: .public)") }
+            sprintsProblem = snapshot.sprintsProblem
+        }
         if browsed != snapshot.browsed { browsed = snapshot.browsed }
         if browseProblem != snapshot.browseProblem {
             if let problem = snapshot.browseProblem { Log.app.error("Sprint: another sprint: \(problem.logMessage, privacy: .public)") }

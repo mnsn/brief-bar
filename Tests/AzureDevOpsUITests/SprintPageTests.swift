@@ -210,6 +210,32 @@ import Testing
         #expect(WorkItemDetailsStore.merged([[fresh], [stale]]) == [fresh])
     }
 
+    /// A change of state goes from the newest copy of a work item of yours: the stories of your open work, read for All My
+    /// Open Work, may have an older one than your work outside the sprint, as one read may fail while the other doesn't.
+    @Test func aStateChangeGoesFromTheNewestCopyOfYourWork() throws {
+        let sprint = live()
+        let key = WorkItemKey(DemoData.organization, 5181)
+        let story = WorkItemKey(DemoData.organization, 5180)
+        var stories = DemoData.storyTasks(now: Self.now)
+        var stale = try #require(stories.item(key))
+        stale.state = "New"
+        stale.category = .proposed
+        stale.changedAt = Self.now.addingTimeInterval(-3 * 86_400)
+        stories.tasks[story] = stories.tasks[story]?.map { $0.key == key ? stale : $0 }
+        sprint.receive(SprintSnapshot(
+            board: sprint.board, hasLoaded: true, outside: sprint.outside, account: "tenant/robin", sprints: sprint.sprints,
+            stories: stories
+        ))
+        sprint.show(.allMyWork)
+        sprint.setVisible(true, for: "window")
+        sprint.setPageVisible(true, for: "window")
+        #expect(sprint.board?.item(key) == nil)
+        #expect(sprint.pageItem(key)?.state == "New")
+        let store = PRStore(settings: sprint.settings, summarizer: .withoutModel, mode: .live)
+        let states = StateChanges(sprint: sprint, settings: sprint.settings, client: store.client)
+        #expect(states.item(key)?.state == "Active")
+    }
+
     // MARK: What it says
 
     private func sprint(from start: Int, days: Int = 14) -> Sprint {
@@ -254,6 +280,36 @@ import Testing
             "Azure DevOps lists 500 of the work items assigned to you at most: there may be more.",
             "Couldn't read the stories your tasks are under. Azure DevOps answered with HTTP 500.",
         ])
+    }
+
+    /// All My Open Work's summary: how many of yours are where, those in iterations whose days aren't known apart from those
+    /// in sprints to come.
+    @Test func saysWhereYourOpenWorkIs() {
+        func group(_ name: String, _ place: AllMyWork.Place, _ count: Int) -> AllMyWork.Group {
+            AllMyWork.Group(path: "Shop\\\(name)", name: name, sprint: nil, place: place, rows: [], count: count)
+        }
+        let work = AllMyWork(groups: [
+            group("Sprint 42", .current, 4), group("Sprint 41", .ended, 2), group("Sprint 39", .ended, 1),
+            group("Sprint 43", .upcoming, 1), group("Hardening", .other, 2), group(OutsideWork.noSprint, .none, 2),
+        ])
+        let places = SprintPageText.places(work)
+        #expect(places.map(\.text) == [
+            "4 in Sprint 42", "3 left in sprints that are over", "1 in sprints to come", "2 in other sprints", "2 in no sprint",
+        ])
+        #expect(places.map(\.place) == [.current, .ended, .upcoming, .other, .none])
+        #expect(SprintPageText.places(AllMyWork()).isEmpty)
+    }
+
+    /// While the team's sprints aren't known, the title's menu and ‹ › say they're being read, or why they couldn't be.
+    @Test func saysWhyTheTeamsSprintsArentKnown() {
+        #expect(SprintPageText.sprintsUnknown(nil) == "Reading your team's sprints…")
+        let failed = "Azure DevOps answered with HTTP 500."
+        #expect(SprintPageText.sprintsUnknown(failed) == "Couldn't read your team's sprints. Azure DevOps answered with HTTP 500.")
+        let sprint = live()
+        sprint.receive(SprintSnapshot(board: sprint.board, hasLoaded: true, account: "tenant/robin", sprintsProblem: failed))
+        #expect(sprint.sprints == nil && sprint.sprintsProblem == failed)
+        sprint.receive(SprintSnapshot(board: sprint.board, hasLoaded: true, account: "tenant/robin", sprints: DemoData.teamSprints(now: Self.now)))
+        #expect(sprint.sprintsProblem == nil)
     }
 }
 

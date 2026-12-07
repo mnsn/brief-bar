@@ -73,6 +73,22 @@ import Testing
         #expect(around.earlier.isEmpty)
     }
 
+    /// A team whose sprints have no dates, with none going on: those Azure DevOps says the team is past before, the rest to
+    /// come, for ‹ ›, and in the menu.
+    @Test func sprintsWithoutDatesComeWhereAzureDevOpsSaysTheTeamIs() throws {
+        let list = try Self.list([
+            Self.iteration(5, start: nil, timeFrame: "future"), Self.iteration(3, start: nil),
+            Self.iteration(6, start: nil, timeFrame: "future"), Self.iteration(4, start: nil),
+        ])
+        #expect(list.sprints.map(\.name) == ["Sprint 3", "Sprint 4", "Sprint 5", "Sprint 6"])
+        #expect(list.before(nil, now: t(0), calendar: WorkFixture.utc)?.name == "Sprint 4")
+        #expect(list.after(nil, now: t(0), calendar: WorkFixture.utc)?.name == "Sprint 5")
+        let sections = list.sections(around: nil, now: t(0), calendar: WorkFixture.utc)
+        #expect(sections.upcoming.map(\.name) == ["Sprint 6", "Sprint 5"])
+        #expect(sections.current == nil)
+        #expect(sections.recent.map(\.name) == ["Sprint 4", "Sprint 3"])
+    }
+
     @Test func saysWhereASprintIsInTime() throws {
         let list = try Self.list(Self.sprints)
         let timings = list.sprints.map { $0.timing(now: t(0), calendar: WorkFixture.utc) }
@@ -350,6 +366,32 @@ import Testing
         await engine.setConfiguration(SprintEngine.Configuration(organizations: [Fixture.org], team: WorkFixture.otherTeam))
         snapshot = await engine.currentSnapshot()
         #expect(snapshot.sprints == nil && snapshot.browsed == nil && snapshot.browseProblem == nil)
+    }
+
+    /// The team's sprints that can't be read say why, for the page's menu, while the sprint is read as ever; until a read gets
+    /// them, at the next refresh.
+    @Test func saysWhyTheTeamsSprintsCouldntBeRead() async throws {
+        let server = StubServer()
+        serve(server)
+        let failing = Locked(true)
+        server.on("/t1/_apis/work/teamsettings/iterations") { request in
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            guard failing.value, request.url?.path.hasSuffix("/iterations") == true, !query.contains(where: { $0.name == "$timeframe" }) else { return nil }
+            return .status(500)
+        }
+        let engine = engine(server)
+        await engine.setPage(SprintEngine.PageReads())
+        await engine.refreshNow()
+        var snapshot = await engine.currentSnapshot()
+        #expect(snapshot.sprints == nil)
+        #expect(snapshot.sprintsProblem == "Azure DevOps answered with HTTP 500.")
+        #expect(snapshot.problem == nil && snapshot.board != nil)
+
+        failing.set(false)
+        await engine.refreshNow()
+        snapshot = await engine.currentSnapshot()
+        #expect(snapshot.sprints?.sprints.map(\.name) == ["Sprint 6", "Sprint 7"])
+        #expect(snapshot.sprintsProblem == nil)
     }
 
     /// The page no longer wants what a refresh is about to read for it, as its window left it while a widget keeps the sprint
