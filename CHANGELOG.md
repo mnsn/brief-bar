@@ -1,7 +1,11 @@
 # Changelog
 
-## 0.30.0 - 2026-12-07
+## 0.30.0 - 2026-12-08
 
+- **Reviews you decline leave your lists.** Decline to review a pull request in Azure DevOps and BriefBar stops listing
+  it, in **Idle** and in its mission, such as its story's, as it does one you're not on: it's back only while someone
+  mentions you or replies to you there, or sends it to you in a chat, and in **Answered** until you've seen that you
+  answered. New commits don't bring it back. Watch it to keep it listed, in **Idle**, as before.
 - **See another sprint.** The Sprint page's title is a menu of your team's sprints: those to come, the one going on and
   those before it, the latest at the top, the older ones under **Earlier Sprints**. **‹** and **›** after it, or
   **⌥⌘←** and **⌥⌘→**, go to the sprint before or after. Another sprint shows as the one going on does, with its stories,
