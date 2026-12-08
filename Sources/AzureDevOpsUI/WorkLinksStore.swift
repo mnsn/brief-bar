@@ -110,11 +110,15 @@ final class WorkLinksStore {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] on in MainActor.assumeIsolated { self?.showLinks(on) } }
             .store(in: &cancellables)
-        // What the rows show, and what's in the sprint, with your work outside it while My Work shows its cards.
+        // What the rows show, and what's in the sprint, with your work outside it while My Work shows its cards, and what the
+        // Sprint page shows besides.
         store.$items.map { _ in () }
             .merge(with: sprint.$board.map { _ in () }, sprint.$isShowing.removeDuplicates().map { _ in () })
             .merge(with: sprint.$outside.map { _ in () }, sprint.$showsOutside.removeDuplicates().map { _ in () })
             .merge(with: copilot.objectWillChange.map { _ in () }, settings.$showToReview.removeDuplicates().map { _ in () })
+            // And what the Sprint page shows besides: another sprint, or the stories of your open work.
+            .merge(with: sprint.$browsed.map { _ in () }, sprint.$stories.map { _ in () }, sprint.$pageShows.map { _ in () })
+            .merge(with: sprint.$pageIsShowing.removeDuplicates().map { _ in () })
             .debounce(for: .milliseconds(150), scheduler: DispatchQueue.main)
             .sink { [weak self] in MainActor.assumeIsolated { self?.update() } }
             .store(in: &cancellables)
@@ -349,8 +353,10 @@ final class WorkLinksStore {
         let wantsStories = order?.isOn == true
         return LinkEngine.Inputs(
             pullRequests: pullRequests,
-            sprintItems: Set(sprintItems.map { WorkItemKey($0.organization, $0.id) }),
+            sprintItems: Set(sprintItems.map(\.key)),
             sprintShows: sprint.isShowing,
+            // Whose pull requests it reads too, for the page's cards, but which change nothing else.
+            pageItems: Set(shownItems.map(\.key)).subtracting(sprintItems.map(\.key)),
             workItemLookups: lookups.workItems,
             pullRequestLookups: lookups.pullRequests,
             wantsStories: wantsStories,
@@ -542,6 +548,24 @@ final class WorkLinksStore {
         return board + outside.items
     }
 
+    /// The sprint's work items, with yours outside it while My Work or the Sprint page shows their cards, and what the Sprint
+    /// page shows besides (`SprintStore.pageItems`): another sprint's, or the stories of your open work with their tasks.
+    /// Show Links reads their pull requests, and tells what they are, as it does the sprint's; but the engine reads those the
+    /// page alone shows as page items (`LinkEngine.Inputs.pageItems`), so what's in the stories My Work names, the Map's
+    /// parents and its dependencies come from the sprint and what's linked alone, whatever the page shows.
+    private var shownItems: [WorkItem] {
+        let items = sprintItems
+        let page = sprint.pageItems
+        guard !page.isEmpty else { return items }
+        var seen = Set(items.map(\.key))
+        return items + page.filter { seen.insert($0.key).inserted }
+    }
+
+    /// The rows of the sprint's board, and of another sprint's the Sprint page shows: a story's or a bug's tasks.
+    private var shownRows: [SprintBoard.Row] {
+        (sprint.board?.rows ?? []) + (sprint.pageIsShowing && sprint.browsedSprint != nil ? sprint.browsed?.rows ?? [] : [])
+    }
+
     // MARK: Telling Show Links
 
     /// Tells My Work's Map what Show Links read: the dependencies; and, while it reads, the work items' parents, the parents
@@ -584,8 +608,8 @@ final class WorkLinksStore {
         for pullRequest in read.pullRequests.values {
             items.append(Self.item(pullRequest))
         }
-        let rows = sprint.board?.rows ?? []
-        for workItem in sprintItems + read.workItems.values {
+        let rows = shownRows
+        for workItem in shownItems + read.workItems.values {
             // A story's or a bug's tasks, in the sprint.
             let tasks = rows.first { $0.parent?.key == workItem.key }?.tasks.count ?? 0
             items.append(Self.item(workItem, tasks: tasks))
@@ -667,9 +691,9 @@ final class WorkLinksStore {
     func tell(_ ref: ItemRef) -> ItemStory? {
         switch ref.kind {
         case .workItem:
-            let rows = sprint.board?.rows ?? []
+            let rows = shownRows
             let shown = details?.selected.flatMap { $0.linkRef == ref ? $0 : nil }
-            guard let item = shown ?? (sprintItems + read.workItems.values).first(where: { $0.linkRef == ref }) else { return nil }
+            guard let item = shown ?? (shownItems + read.workItems.values).first(where: { $0.linkRef == ref }) else { return nil }
             let tasks = rows.first { $0.parent?.linkRef == ref }?.tasks ?? []
             // How the work you sent to Copilot for each stands, without for how long; and Copilot, while it's at it.
             let entries = copilot.isOn ? tasks.compactMap { task in copilot.latest(for: task).map { (task, $0) } } : []
@@ -778,9 +802,9 @@ final class WorkLinksStore {
         }
     }
 
-    /// One of the sprint's work items, or one read for what's linked.
+    /// One of the sprint's work items, or one the Sprint page shows besides, or one read for what's linked.
     private func workItem(_ ref: ItemRef) -> WorkItem? {
-        (sprintItems + read.workItems.values).first { $0.linkRef == ref }
+        (shownItems + read.workItems.values).first { $0.linkRef == ref }
     }
 
     /// A task sent to Copilot: how it went, without how long it's been at it, which its date says, the pull request it

@@ -485,6 +485,23 @@ final class WorkItemDetailsStore: ObservableObject {
     /// category of the state, so they keep the sprint's while it's in the same state, of the same type and in the same
     /// project: not once it was turned into another type, or moved to another project, whose process may put a state of
     /// the same name in another category. Its type's and project's names whatever the case of their letters.
+    /// Work items from several reads, once each: of one more than one has, the newest (`newest`), where the first of them
+    /// listed it; nil when none of them was read, as `init`'s `outside` takes them.
+    nonisolated static func merged(_ reads: [[WorkItem]?]) -> [WorkItem]? {
+        guard reads.contains(where: { $0 != nil }) else { return nil }
+        var order: [WorkItemKey] = []
+        var byKey: [WorkItemKey: WorkItem] = [:]
+        for item in reads.compactMap({ $0 }).joined() {
+            if let known = byKey[item.key] {
+                byKey[item.key] = newest(known, item)
+            } else {
+                order.append(item.key)
+                byKey[item.key] = item
+            }
+        }
+        return order.compactMap { byKey[$0] }
+    }
+
     nonisolated static func newest(_ sprint: WorkItem?, _ read: WorkItem?) -> WorkItem? {
         guard let read else { return sprint }
         guard let sprint else { return read }

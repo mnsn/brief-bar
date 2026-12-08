@@ -290,6 +290,66 @@ import Testing
         #expect(await engine.currentLinks().pullRequests.isEmpty)
     }
 
+    /// What the Sprint page shows besides the sprint, another sprint's work items or the stories of your open work: their pull
+    /// requests are read with the sprint's, but nothing else counts them, so that what the page shows changes nothing of your
+    /// pull requests' stories or My Work's Map: one linked to your pull requests is read as such, with its parent, and their
+    /// dependencies aren't kept but for the sprint's.
+    @Test func readsThePagesPullRequestsWithoutCountingItAsTheSprints() async {
+        let server = StubServer()
+        func predecessor(_ id: Int) -> [String: Any] {
+            ["rel": WorkDependency.predecessor, "url": "https://dev.azure.com/contoso/_apis/wit/workItems/\(id)"]
+        }
+        server.on("/pullRequests/7/workitems", json: Fixture.list([["id": "5150"]]))
+        server.on("/_apis/wit/workitems", json: Fixture.list([WorkFixture.workItem(5150, "Task", "Prepare the demo", parent: 5149)]))
+        server.on("/_apis/wit/workitems", query: ["$expand": "relations"], json: Fixture.list([
+            ["id": 5101, "relations": [predecessor(9002)]],
+            ["id": 5150, "relations": [predecessor(9001), ["rel": "ArtifactLink", "url": "vstfs:///Git/PullRequestId/p1%2Fr1%2F4120"]]],
+        ]))
+        server.on("/_apis/git/pullrequests/4120", json: Fixture.pullRequest(4120, title: "Prepare the demo", author: People.sam))
+        let engine = engine(server, clock: Clock())
+        let inSprint = WorkItemKey("contoso", 5101)
+        let onPage = WorkItemKey("contoso", 5150)
+        await engine.update(.init(
+            pullRequests: [PRKey("contoso", 7): Self.place], sprintItems: [inSprint], sprintShows: true, pageItems: [onPage],
+            wantsStories: true
+        ))
+        let links = await engine.currentLinks()
+        #expect(links.pullRequestsOfWorkItems[onPage] == [PRKey("contoso", 4120)])
+        #expect(links.pullRequests[PRKey("contoso", 4120)]?.title == "Prepare the demo")
+        #expect(links.workItems[onPage]?.parentId == 5149)
+        #expect(links.pendingWorkItems.isEmpty && links.partlyRead.isEmpty)
+        #expect(links.dependencies == [WorkDependency(WorkItemKey("contoso", 9002), inSprint)])
+        #expect(count(server, "/_apis/wit/workitems") == 2)
+        #expect(server.requests.allSatisfy { $0.httpMethod == "GET" })
+
+        // Once the page no longer shows it, its pull requests go; the sprint's stay.
+        await engine.update(.init(pullRequests: [PRKey("contoso", 7): Self.place], sprintItems: [inSprint], sprintShows: true, wantsStories: true))
+        #expect(await engine.currentLinks().pullRequestsOfWorkItems[onPage] == nil)
+    }
+
+    /// One the page showed that comes into the sprint, as a task of yours you moved to it: its dependencies count once it's
+    /// there, read again at once though they're the same work items.
+    @Test func oneThePageShowedThatComesIntoTheSprintHasItsDependenciesRead() async {
+        let server = StubServer()
+        func predecessor(_ id: Int) -> [String: Any] {
+            ["rel": WorkDependency.predecessor, "url": "https://dev.azure.com/contoso/_apis/wit/workItems/\(id)"]
+        }
+        server.on("/_apis/wit/workitems", query: ["$expand": "relations"], json: Fixture.list([
+            ["id": 5101, "relations": [predecessor(9002)]], ["id": 5150, "relations": [predecessor(9001)]],
+        ]))
+        let engine = engine(server, clock: Clock())
+        let inSprint = WorkItemKey("contoso", 5101)
+        let moved = WorkItemKey("contoso", 5150)
+        await engine.update(.init(sprintItems: [inSprint], sprintShows: true, pageItems: [moved]))
+        #expect(await engine.currentLinks().dependencies == [WorkDependency(WorkItemKey("contoso", 9002), inSprint)])
+
+        await engine.update(.init(sprintItems: [inSprint, moved], sprintShows: true))
+        #expect(await engine.currentLinks().dependencies == [
+            WorkDependency(WorkItemKey("contoso", 9002), inSprint), WorkDependency(WorkItemKey("contoso", 9001), moved),
+        ])
+        #expect(server.requests.filter { $0.url?.query?.contains("$expand=relations") == true }.count == 2)
+    }
+
     @Test func whatCantBeReadIsTriedAgainAnHourLaterWithoutHoldingUpTheRest() async {
         let server = StubServer()
         server.on("/pullRequests/7/workitems") { _ in .status(403) }

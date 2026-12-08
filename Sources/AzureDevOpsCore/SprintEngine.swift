@@ -17,11 +17,25 @@ public struct SprintSnapshot: Sendable, Equatable {
     public var outside: OutsideWork?
     /// Whose sign-in they were read as, once it's known: a change to one of them goes only as them.
     public var account: String?
+    /// The team's sprints, past, current and future, while a window's Sprint page wants them (`SprintEngine.setPage`), as last
+    /// read; nil until a read got them.
+    public var sprints: TeamSprintList?
+    /// Why the last read of the team's sprints failed, over what was read before, if anything; nil once one didn't.
+    public var sprintsProblem: String?
+    /// The board of the sprint the Sprint page shows in place of the one going on, as last read; nil while it shows that one,
+    /// or until it's read.
+    public var browsed: SprintBoard?
+    /// Why that board couldn't be read; nil once it could.
+    public var browseProblem: PulseProblem?
+    /// The stories of your open work, with all their tasks, while the Sprint page shows All My Open Work, as last read; nil
+    /// until a read tried.
+    public var stories: StoryTasks?
 
     public init(
         board: SprintBoard? = nil, teams: [TeamRef] = [], foundTeam: TeamRef? = nil, problem: PulseProblem? = nil,
         refreshedAt: Date? = nil, isRefreshing: Bool = false, hasLoaded: Bool = false, outside: OutsideWork? = nil,
-        account: String? = nil
+        account: String? = nil, sprints: TeamSprintList? = nil, sprintsProblem: String? = nil, browsed: SprintBoard? = nil,
+        browseProblem: PulseProblem? = nil, stories: StoryTasks? = nil
     ) {
         self.board = board
         self.teams = teams
@@ -32,15 +46,37 @@ public struct SprintSnapshot: Sendable, Equatable {
         self.hasLoaded = hasLoaded
         self.outside = outside
         self.account = account
+        self.sprints = sprints
+        self.sprintsProblem = sprintsProblem
+        self.browsed = browsed
+        self.browseProblem = browseProblem
+        self.stories = stories
     }
 }
 
 /// Reads your team's current sprint: the sprint (hourly), how the team's board is set up (once), and every refresh
 /// the sprint's work items, which is two requests (plus one per 200 work items); while My Work wants them, your open tasks
-/// and bugs outside it too, two more (plus one per 200). It polls only while something shows the sprint, and backs off
-/// when Azure DevOps can't be read. Every request is a GET.
+/// and bugs outside it too, two more (plus one per 200); and, while a window's Sprint page wants them (`setPage`), the team's
+/// sprints (hourly), another sprint's work items, two more, and, for All My Open Work, the stories of your open work with
+/// their tasks, two more. It polls only while something shows the sprint, and backs off when Azure DevOps can't be read.
+/// Every request is a GET.
 public actor SprintEngine {
     public typealias ChangeHandler = @Sendable (SprintSnapshot) -> Void
+
+    /// What a window's Sprint page wants read besides the sprint going on, while it shows on screen: the team's sprints, for
+    /// its title's menu and its ‹ ›, always; another of them, whose board it shows; and, for All My Open Work, the stories
+    /// of your open work, with all their tasks, which needs your work outside the sprint read too (`setReadsOutside`).
+    public struct PageReads: Sendable, Equatable {
+        /// The sprint whose board it shows, nil for the one going on.
+        public var sprint: Sprint?
+        /// It shows All My Open Work.
+        public var stories: Bool
+
+        public init(sprint: Sprint? = nil, stories: Bool = false) {
+            self.sprint = sprint
+            self.stories = stories
+        }
+    }
 
     public struct Configuration: Sendable, Equatable {
         /// Where to look for your teams.
@@ -131,6 +167,19 @@ public actor SprintEngine {
     /// Azure DevOps answered, with when it did (`changedState`): a read that started before then may have them as they were,
     /// so they're put in their new state again after it, until a refresh that started after then has read the board.
     private var stateChanges: [WorkItemKey: (item: WorkItem, at: Date)] = [:]
+    /// What a window's Sprint page wants read besides the sprint going on, while one shows it (`setPage`); nil while none
+    /// does, which keeps what was read for it.
+    private var page: PageReads?
+    /// The team's sprints, as last read, with the ID of the team they're for (`readSprintList`).
+    private var sprintList: (team: String, list: TeamSprintList)?
+    /// Why the last read of them failed; nil once one didn't.
+    private var sprintListProblem: String?
+    /// The board of the sprint the Sprint page shows in place of the one going on, as last read (`readBrowsed`).
+    private var browsed: SprintBoard?
+    /// Why it couldn't be read, with the ID of the sprint it's for.
+    private var browseProblem: (sprint: String, problem: PulseProblem)?
+    /// The stories of your open work, with all their tasks, as last read for All My Open Work (`readStories`).
+    private var stories: StoryTasks?
 
     public init(
         client: ADOClient, configuration: Configuration, now: @escaping @Sendable () -> Date = { Date() },
@@ -188,11 +237,13 @@ public actor SprintEngine {
         refresh()
     }
 
-    /// Puts the work items BriefBar moved where they went, over what was read before.
+    /// Puts the work items BriefBar moved where they went, over what was read before: off the board of another sprint the
+    /// Sprint page shows too, for one that left it.
     private func applyMoves() {
         for (item, _) in moves.values {
             board = board?.moving(item)
             outside = outside?.placing(item, board: board)
+            browsed = browsed?.moving(item)
         }
     }
 
@@ -207,11 +258,14 @@ public actor SprintEngine {
     }
 
     /// Puts the work items whose state BriefBar changed in their new states, over what was read before, on the sprint's board
-    /// or among your work outside it.
+    /// or among your work outside it, and on what the Sprint page shows besides: another sprint's board, and the stories of
+    /// your open work.
     private func applyStateChanges() {
         for (item, _) in stateChanges.values {
             board = board?.changingState(item)
             outside = outside?.changingState(item)
+            browsed = browsed?.changingState(item)
+            stories = stories?.changingState(item)
         }
     }
 
@@ -236,6 +290,25 @@ public actor SprintEngine {
         waker.wake()
     }
 
+    /// What a window's Sprint page wants read besides the sprint going on, as it comes on screen or you choose what it shows;
+    /// nil once no window shows it, which keeps what was read for it, to show at once when one does again. What it wants that
+    /// isn't known yet is read as soon as something shows the sprint; another sprint than the one read for it shows nothing of
+    /// that one's meanwhile, nor do the stories of your open work once it no longer wants them.
+    public func setPage(_ page: PageReads?) {
+        guard page != self.page else { return }
+        self.page = page
+        guard let page else { return }
+        if browsed?.sprint.id != page.sprint?.id { browsed = nil }
+        if browseProblem?.sprint != page.sprint?.id { browseProblem = nil }
+        if !page.stories { stories = nil }
+        publish()
+        let known = sprintList != nil && (page.sprint == nil || browsed != nil) && (!page.stories || stories != nil)
+        if !known {
+            forced = true
+            waker.wake()
+        }
+    }
+
     public func setConfiguration(_ configuration: Configuration) {
         guard configuration != self.configuration else { return }
         let old = self.configuration
@@ -255,6 +328,7 @@ public actor SprintEngine {
             moves = [:]
             stateChanges = [:]
             problem = nil
+            forgetPage()
             forced = true
         } else if configuration.team == nil, old.team != nil {
             foundTeam = nil
@@ -263,10 +337,20 @@ public actor SprintEngine {
             outside = nil
             moves = [:]
             stateChanges = [:]
+            forgetPage()
             forced = true
         }
         publish()
         waker.wake()
+    }
+
+    /// Forgets what was read for the Sprint page besides the sprint going on: the last team's, or the last account's.
+    private func forgetPage() {
+        sprintList = nil
+        sprintListProblem = nil
+        browsed = nil
+        browseProblem = nil
+        stories = nil
     }
 
     /// One load, without the timer: for the command line and tests.
@@ -416,6 +500,7 @@ public actor SprintEngine {
                 case .some(let seen): settleMoves(readAt: date, only: seen)
                 case .none: applyMoves()
                 }
+                try await readPage(of: team, at: date)
                 return teamsProblem
             } catch let error as ADOError where configuration.team == nil && PulseProblem.isOtherDirectory(error) {
                 // The team found for you is in a directory to sign in to now: its organization waits on that sign-in, and
@@ -440,8 +525,18 @@ public actor SprintEngine {
             board = nil
             return
         }
+        let read = try await board(of: team, sprint: sprint)
+        // The team may have changed while this loaded.
+        guard isChosen(team) else { return }
+        board = read
+    }
+
+    /// A sprint of the team's, with its work items, as its board: two requests, and one more per 200 work items. Each of
+    /// those requests goes only while `wanted` still wants it, which throws `NoLongerWanted` otherwise.
+    private func board(of team: TeamRef, sprint: Sprint, while wanted: () -> Bool = { true }) async throws -> SprintBoard {
         let me = try await identity(in: team.organization)
         let setup = try await boardSetup(of: team)
+        guard wanted() else { throw NoLongerWanted() }
         let relations = try await get(
             ADOEndpoint.iterationWorkItems(team: team, iterationId: sprint.id), as: ADOIterationWorkItems.self
         ).workItemRelations.elements
@@ -454,16 +549,130 @@ public actor SprintEngine {
         }
         var items: [WorkItem] = []
         for start in stride(from: 0, to: ids.count, by: Self.batchSize) {
+            guard wanted() else { throw NoLongerWanted() }
             let batch = Array(ids[start..<min(start + Self.batchSize, ids.count)])
             let list = try await get(ADOEndpoint.workItems(organization: team.organization, ids: batch), as: ADOList<ADOWorkItem>.self)
             items += list.value.map { WorkItem(organization: team.organization, project: team.projectName, $0, categories: setup.categories) }
         }
-        // The team may have changed while this loaded.
-        guard self.configuration.team == nil || self.configuration.team?.id == team.id else { return }
-        board = SprintBoard.build(
+        return SprintBoard.build(
             team: team, sprint: sprint, me: me, relations: relations, items: items, taskTypes: setup.taskTypes,
             portfolioTypes: setup.portfolioTypes, levels: setup.levels, stateCategories: setup.categories
         )
+    }
+
+    /// A read for the Sprint page that it no longer wants, as its window left it or it shows something else since: nothing
+    /// more is read for it, and what was read for it stays as it was.
+    private struct NoLongerWanted: Error {}
+
+    /// Whether the team is still the one to show: the one you chose, or, when you haven't, the one being found for you.
+    private func isChosen(_ team: TeamRef) -> Bool {
+        configuration.team == nil || configuration.team?.id == team.id
+    }
+
+    // MARK: What the Sprint page shows besides
+
+    /// What a window's Sprint page wants read besides the sprint going on (`setPage`), after it and your work outside it,
+    /// as each refresh goes: the team's sprints, again every hour; the board of another sprint it shows; and, for All My
+    /// Open Work, the stories your open work is under, with all their tasks. What can't be read keeps what was read before,
+    /// saying why where the page shows it; but Azure DevOps asking to slow down, or the read stopping, ends the refresh, as
+    /// for the sprint. What the page wants is asked again before each request, as it may have changed while one was under
+    /// way, as when its window left the page while a widget keeps the sprint read: nothing more is read for what it no
+    /// longer wants.
+    private func readPage(of team: TeamRef, at date: Date) async throws {
+        guard page != nil else { return }
+        try await readSprintList(of: team, at: date)
+        if let sprint = page?.sprint {
+            // As the team's sprints have it now: renamed, or given other days, since the page chose it.
+            let renewed = sprintList.flatMap { $0.team == team.id ? $0.list.sprints.first { $0.id == sprint.id } : nil }
+            try await readBrowsed(renewed ?? sprint, of: team)
+        }
+        if page?.stories == true { try await readStories(of: team, at: date) }
+    }
+
+    /// The team's sprints, past, current and future, with one request, again once they're an hour old, as the sprint going on
+    /// is: a new one may be added any time. Those read before stay when they can't be, and they're read again at the next
+    /// refresh; why they couldn't be stays until a read gets them, for the page's menu to say while it has none.
+    private func readSprintList(of team: TeamRef, at date: Date) async throws {
+        if let known = sprintList, known.team == team.id, date.timeIntervalSince(known.list.readAt) < Self.sprintLifetime { return }
+        do {
+            let list = try await get(ADOEndpoint.teamIterations(team: team), as: ADOList<ADOIteration>.self)
+            guard isChosen(team) else { return }
+            sprintList = (team.id, TeamSprintList(list.value, readAt: date))
+            sprintListProblem = nil
+        } catch let error as ADOError {
+            if case .throttled = error { throw error }
+            guard isChosen(team) else { return }
+            sprintListProblem = error.description
+        }
+    }
+
+    /// The board of another of the team's sprints, for the Sprint page, every refresh while it shows it, as the one going on
+    /// is: one you chose since, or another team, takes nothing of what this read; what fails says why, keeping what was read.
+    private func readBrowsed(_ sprint: Sprint, of team: TeamRef) async throws {
+        do {
+            let read = try await board(of: team, sprint: sprint) { self.isChosen(team) && self.page?.sprint?.id == sprint.id }
+            guard isChosen(team), page?.sprint?.id == sprint.id else { return }
+            browsed = read
+            browseProblem = nil
+        } catch is NoLongerWanted {
+            return
+        } catch let error as ADOError {
+            if case .throttled = error { throw error }
+            guard isChosen(team), page?.sprint?.id == sprint.id else { return }
+            browseProblem = (sprint.id, PulseProblem.from(error))
+        }
+    }
+
+    /// The stories your open work is under, those of your tasks on the sprint's board and outside it, with every work item
+    /// under each, wherever it is, for All My Open Work: the stories with their links, 200 a request, which bring all their
+    /// fields, then what's under them, 200 a request, with their iterations. Those read before stay when they can't be read
+    /// again, saying why, and when the page no longer wants them before the read ends, which stops there.
+    private func readStories(of team: TeamRef, at date: Date) async throws {
+        do {
+            let setup = try await boardSetup(of: team)
+            let parents = StoryTasks.parents(of: (board?.myWork ?? []) + (outside?.without(board).items ?? []))
+            var stories: [WorkItemKey: WorkItem] = [:]
+            var children: [WorkItemKey: [Int]] = [:]
+            for start in stride(from: 0, to: parents.count, by: Self.batchSize) {
+                guard isChosen(team), page?.stories == true else { return }
+                let batch = Array(parents[start..<min(start + Self.batchSize, parents.count)])
+                let list = try await get(
+                    ADOEndpoint.workItemRelations(organization: team.organization, ids: batch), as: ADOList<ADOWorkItemAndRelations>.self
+                )
+                for entry in list.value {
+                    let story = WorkItem(organization: team.organization, project: team.projectName, entry.item, categories: setup.categories)
+                    stories[story.key] = story
+                    children[story.key] = entry.relations.children(in: team.organization)
+                }
+            }
+            let ids = Set(children.values.joined()).sorted()
+            var tasks: [Int: WorkItem] = [:]
+            for start in stride(from: 0, to: ids.count, by: Self.batchSize) {
+                guard isChosen(team), page?.stories == true else { return }
+                let batch = Array(ids[start..<min(start + Self.batchSize, ids.count)])
+                let list = try await get(
+                    ADOEndpoint.workItems(organization: team.organization, ids: batch, fields: ADOWorkItem.fieldNamesWithIteration),
+                    as: ADOList<ADOWorkItem>.self
+                )
+                for dto in list.value {
+                    tasks[dto.id] = WorkItem(organization: team.organization, project: team.projectName, dto, categories: setup.categories)
+                }
+            }
+            guard isChosen(team), page?.stories == true else { return }
+            self.stories = StoryTasks(
+                stories: stories,
+                tasks: children.mapValues { ids in ids.compactMap { tasks[$0] }.filter { $0.category != .removed }.sorted(by: WorkItem.ordered) },
+                readAt: date
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as ADOError {
+            if case .throttled = error { throw error }
+            guard isChosen(team), page?.stories == true else { return }
+            var failed = stories ?? StoryTasks()
+            failed.problem = error.description
+            stories = failed
+        }
     }
 
     /// Your open tasks and bugs in the team's project that its sprint's board doesn't have (`OutsideWork.yours`): Azure
@@ -711,6 +920,7 @@ public actor SprintEngine {
         outsideTeam = nil
         moves = [:]
         stateChanges = [:]
+        forgetPage()
     }
 
     /// A refresh that started at `date` read the sprint, and your work outside it while My Work wants it, both in full, or,
@@ -770,7 +980,9 @@ public actor SprintEngine {
     private func snapshot() -> SprintSnapshot {
         SprintSnapshot(
             board: board, teams: allTeams, foundTeam: configuration.team == nil && foundWithout.isEmpty ? foundTeam : nil, problem: problem,
-            refreshedAt: refreshedAt, isRefreshing: isRefreshing, hasLoaded: hasLoaded, outside: outside, account: account
+            refreshedAt: refreshedAt, isRefreshing: isRefreshing, hasLoaded: hasLoaded, outside: outside, account: account,
+            sprints: sprintList?.list, sprintsProblem: sprintListProblem, browsed: browsed, browseProblem: browseProblem?.problem,
+            stories: stories
         )
     }
 

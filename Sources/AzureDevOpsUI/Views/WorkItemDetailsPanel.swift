@@ -102,7 +102,7 @@ struct WorkItemDetailsPanel: View {
         withAnimation(.easeOut(duration: 0.15)) { details.back() }
     }
 
-    private var me: String { sprint.board?.me ?? "" }
+    private var me: String { sprint.board?.me ?? sprint.browsed?.me ?? "" }
 
     /// Where what's linked to the work item opens, from its details and their ⋯'s links: what `navigate` opens it as.
     private func navigation(_ item: WorkItem) -> ItemNavigation {
@@ -123,12 +123,12 @@ struct WorkItemDetailsPanel: View {
         return "Back to \(previous.item.type) \(previous.item.id): \(previous.item.title)"
     }
 
-    /// Opens something linked to the work item: a work item, its details, as the sprint knows it or as its link says it
-    /// until they're read; a pull request or a session, its page.
+    /// Opens something linked to the work item: a work item, its details, as the sprint, or what the Sprint page shows
+    /// besides, knows it, or as its link says it until they're read; a pull request or a session, its page.
     private func navigate(to ref: ItemRef) -> Bool {
         switch ref.kind {
         case .workItem:
-            let items = (sprint.board?.rows ?? []).flatMap { ($0.parent.map { [$0] } ?? []) + $0.tasks }
+            let items = (sprint.board?.items ?? []) + sprint.pageItems
             if let item = items.first(where: { $0.linkRef == ref }) {
                 withAnimation(.easeOut(duration: 0.15)) { details.follow(item) }
                 return true

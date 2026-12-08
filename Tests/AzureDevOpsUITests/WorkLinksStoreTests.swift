@@ -84,6 +84,37 @@ import Testing
         #expect(workLinks.inputs().workItemLookups.isEmpty)
     }
 
+    /// What a window's Sprint page shows besides the sprint, Sprint 41 here, whose tasks are linked to your pull requests, is
+    /// read for its pull requests apart from the sprint's (`LinkEngine.Inputs.pageItems`): nothing else the engine is told
+    /// changes, so those tasks are still read as linked work items, and your pull requests' stories and My Work's Map stay as
+    /// they were.
+    @Test func whatTheSprintPageShowsBesidesChangesNothingElseItReads() async throws {
+        let settings = AppSettings(defaults: MemoryDefaults())
+        let store = PRStore(settings: settings, summarizer: .withoutModel, mode: .demo)
+        let sprint = SprintStore(settings: settings, mode: .demo, client: store.client)
+        let copilot = CopilotTasksStore(settings: settings, mode: .demo, notifier: nil)
+        let links = Links(defaults: MemoryDefaults(), isDemo: true)
+        await store.loadOnce()
+        await sprint.loadOnce()
+        let workLinks = WorkLinksStore(
+            links: links, stories: ItemStories(links: links), store: store, sprint: sprint, copilot: copilot, settings: settings
+        )
+        await workLinks.loadOnce()
+        let before = workLinks.inputs()
+        #expect(before.pageItems.isEmpty)
+
+        let previous = try #require(DemoData.teamSprints().sprints.first { $0.name == "Sprint 41" })
+        sprint.show(.sprint(previous))
+        sprint.setPageVisible(true, for: "window")
+        var browsing = workLinks.inputs()
+        let linkedTasks = Set([5181, 5182].map { WorkItemKey(organization, $0) })
+        #expect(browsing.pageItems.isSuperset(of: linkedTasks.union([WorkItemKey(organization, 5180)])))
+        #expect(browsing.pageItems.isDisjoint(with: before.sprintItems))
+        #expect(browsing.workItemLookups.isSuperset(of: linkedTasks))
+        browsing.pageItems = []
+        #expect(browsing == before)
+    }
+
     /// Stories (§7.4.1, §7.4.2): only while Pull Request Order is on too, which stories your pull requests are for, by
     /// each linked work item's own type, with the parents of tasks to read when nothing else has them.
     @Test func itWorksOutYourPullRequestsStoriesOnlyWhilePullRequestOrderWantsThem() async throws {

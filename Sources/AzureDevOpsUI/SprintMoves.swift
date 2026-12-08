@@ -496,9 +496,9 @@ enum SprintMoveText {
     }
 
     /// What the confirmation says: where it is, where it goes, that it's a change in Azure DevOps, as you, and how to take it
-    /// back. "“Remove the old cart cookie” is in Sprint 41. BriefBar sets its iteration in Azure DevOps to Sprint 43, your
-    /// team's next sprint, Nov 24 – Dec 5, as you. You can undo it on My Work."
-    static func message(_ proposal: SprintMoves.Proposal) -> String {
+    /// back, on the page it was chosen on. "“Remove the old cart cookie” is in Sprint 41. BriefBar sets its iteration in Azure
+    /// DevOps to Sprint 43, your team's next sprint, Nov 24 – Dec 5, as you. You can undo it on My Work."
+    static func message(_ proposal: SprintMoves.Proposal, undoOn page: String = "My Work") -> String {
         let move = proposal.move
         let place = move.fromName == OutsideWork.noSprint ? "isn't in a sprint" : "is in \(move.fromName)"
         let sprint = switch proposal.target {
@@ -508,7 +508,7 @@ enum SprintMoveText {
             "\(proposal.sprint.name), your team's next sprint" + (dates(proposal.sprint).map { ", \($0)" } ?? "")
         }
         return "“\(move.title)” \(place). BriefBar sets its iteration in Azure DevOps to \(sprint), as you. "
-            + "You can undo it on My Work."
+            + "You can undo it on \(page)."
     }
 
     /// A sprint's days, as the Sprint page says them: "Nov 24 – Dec 5"; nil without both.

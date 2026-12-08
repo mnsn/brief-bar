@@ -158,9 +158,12 @@ final class StateChanges: ObservableObject {
     }
 
     /// The states of a work item that BriefBar reads in the team's project, as `choices(for:)` offers them, whatever the
-    /// setting.
+    /// setting: as the board of the sprint going on maps its type's states, or, with none going on, another sprint's the
+    /// Sprint page shows, whose team is the same.
     private func states(for item: WorkItem) -> [WorkItemState] {
-        guard let board = sprint?.board, let current = self.item(item.key), board.isInTeamsProject(current) else { return [] }
+        guard let board = sprint?.board ?? sprint?.browsed, let current = self.item(item.key), board.isInTeamsProject(current) else {
+            return []
+        }
         let states = board.states(of: current.type)
         guard states.contains(where: { !Self.isSame($0.name, current.state) }) else { return [] }
         return states
@@ -169,26 +172,29 @@ final class StateChanges: ObservableObject {
     /// A work item as BriefBar reads it now, for its state's menus, what a change of it goes from and what My Work's Map
     /// shows of it, such as whether it's done and the hours left: the sprint's board's while something shows the sprint, as
     /// it's read the most often then; else whichever changed last (`WorkItemDetailsStore.newest`) of the board's, as the
-    /// sprint was last read, which wins a tie, yours outside the sprint, the last one off the board whose state BriefBar
-    /// changed, as Azure DevOps answered, and Show Links' (`linked`), such as a parent the Map shows, which reads it last; so
-    /// one closed or renamed since the sprint was last read shows so. Of one the board or your work outside the sprint has,
-    /// whose reads have all BriefBar shows of it, a later read gives only its state and when it changed, its title, its
-    /// owner, its type and its project, which every read has (`WorkItem.takingState(of:)`), so that one turned into another
-    /// type offers that type's states, and one moved to another project none: the hours left, its tags and where it is stay
-    /// as those last read them. Show Links guesses the category of its state from its name, so one in the team's project
-    /// takes its state's category as the team's backlog configuration maps its type's states, as a custom state's that the
-    /// team counts as done; the others' category stays while it's in the same state, of the same type and in the same
-    /// project, so that one moved to another project since, in a state of the same name, is in the category that name
-    /// gives rather than the board's, as that project's process may put it in another. Nil for one BriefBar doesn't read.
+    /// sprint was last read, which wins a tie, yours outside the sprint, what a window's Sprint page shows besides
+    /// (`SprintStore.pageItem`), the last one off the board whose state BriefBar changed, as Azure DevOps answered, and
+    /// Show Links' (`linked`), such as a parent the Map shows, which reads it last; so one closed or renamed since the
+    /// sprint was last read shows so. Of one the board or your work outside the sprint has, whose reads have all BriefBar
+    /// shows of it, a later read gives only its state and when it changed, its title, its owner, its type and its project,
+    /// which every read has (`WorkItem.takingState(of:)`), so that one turned into another type offers that type's states,
+    /// and one moved to another project none: the hours left, its tags and where it is stay as those last read them. Show
+    /// Links guesses the category of its state from its name, so one in the team's project takes its state's category as
+    /// the team's backlog configuration maps its type's states, as a custom state's that the team counts as done; the
+    /// others' category stays while it's in the same state, of the same type and in the same project, so that one moved to
+    /// another project since, in a state of the same name, is in the category that name gives rather than the board's, as
+    /// that project's process may put it in another. Nil for one BriefBar doesn't read.
     func item(_ key: WorkItemKey) -> WorkItem? {
         let onBoard = sprint?.board?.item(key)
         if let onBoard, sprint?.isShowing == true { return onBoard }
-        let outside = sprint?.outside?.items.first { $0.key == key }
+        // What a window's Sprint page shows besides, another sprint's board or the stories of your open work, may be older than
+        // your work outside the sprint, or newer, as one read may fail while the other doesn't: whichever changed last.
+        let outside = WorkItemDetailsStore.newest(sprint?.outside?.items.first { $0.key == key }, sprint?.pageItem(key))
         let changed = changedElsewhere?.key == key ? changedElsewhere : nil
         let whole = WorkItemDetailsStore.newest(onBoard, outside)
         guard let latest = [changed, linked(key)].reduce(whole, { WorkItemDetailsStore.newest($0, $1) }) else { return nil }
         var item = if let whole, latest != whole { whole.takingState(of: latest) } else { latest }
-        if let board = sprint?.board, board.isInTeamsProject(item), let category = board.categories(of: item.type)?[item.state] {
+        if let board = sprint?.board ?? sprint?.browsed, board.isInTeamsProject(item), let category = board.categories(of: item.type)?[item.state] {
             item.category = WorkItem.Category(category: category, state: item.state)
         }
         return item
@@ -333,7 +339,7 @@ final class StateChanges: ObservableObject {
         guard lifetime == self.lifetime else { return }
         if let item = item(change.key) {
             let changed = item.changing(
-                state: change.to, answer: answer, at: now(), categories: sprint.board?.categories(of: item.type)
+                state: change.to, answer: answer, at: now(), categories: (sprint.board ?? sprint.browsed)?.categories(of: item.type)
             )
             // On the sprint's board, or among your work outside it, it's there at once, and the engine keeps it so over a
             // read that started before, and reads the sprint again; one it doesn't have, the sprint is read again for all the

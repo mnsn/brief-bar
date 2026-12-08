@@ -2553,15 +2553,17 @@ goes to Azure DevOps.
 
 #### Moving a task to a sprint
 
-With **Make Changes in Azure DevOps** on, a task or bug of yours outside the sprint, on My Work with + All My Tasks,
-moves to the team's current sprint or its next (`SprintMoves`), only while a sprint is going on, and only one read with
+With **Make Changes in Azure DevOps** on, a task or bug of yours outside the sprint, on My Work with + All My Tasks, or
+on the Sprint page's All My Open Work, moves to the team's current sprint or its next (`SprintMoves`), only while a sprint is going on, and only one read with
 its iteration, outside the sprint's own (`SprintMoves.canMove`, `OutsideWork.place`). Where its card says it is is then
 a menu, "Sprint 41 ⌄" (`MyWorkTaskCard`), in which a long iteration's name wraps rather than widening the card, with
 **Move to Sprint 42…** and **Move to Next Sprint…**, which the card's menu, Start next's and VoiceOver's actions on the
-card have too (`BoardCardContent.actions`); with the setting off, its tooltip says how to turn it on. Each asks first,
-in a confirmation in the window you clicked in only (`MyWorkContent.proposal`, `SprintMoveText.message`): where it is,
-where it goes, the team's current sprint or its next with its dates, and that it changes its iteration in Azure DevOps,
-as you, which you can undo on My Work. The next sprint is the team's that starts first after the current one does
+card have too (`BoardCardContent.actions`); with the setting off, its tooltip says how to turn it on. On the Sprint
+page, its line's and its card's right-click and **⋯** menus have them (`SprintMoveMenuItems`, which My Work's use too).
+Each asks first, in a confirmation in the window you clicked in only (`MyWorkContent.proposal`, `SprintPage.proposal`,
+`SprintMoveText.message`): where it is, where it goes, the team's current sprint or its next with its dates, and that it
+changes its iteration in Azure DevOps, as you, which you can undo on the page you chose it on, whose header the line is
+under too. The next sprint is the team's that starts first after the current one does
 (`Sprint.next`), of all its sprints, past, current and future, read with one GET as you choose it (`TeamSprints.next`,
 `ADOEndpoint.teamIterations`), and known for an hour, in memory only, for that team and current sprint
 (`SprintStore.nextSprint`), but forgotten as a move there fails, as it may have been deleted or renamed
@@ -3574,9 +3576,11 @@ that account can read. They start in windows only, hidden in the menu bar and in
 | `{project}/{team}/_apis/work/backlogconfiguration` | once per team | which work item types are tasks, which are features and epics (its portfolio backlogs'), and each type's states with their categories, which a work item's state menu offers with Make Changes in Azure DevOps on |
 | `{project}/{team}/_apis/work/teamsettings/iterations/{id}/workitems` | every refresh | the sprint's work items, and which task is under which story or bug |
 | `_apis/wit/workitems?ids=…&fields=…` | every refresh, 200 work items a request | their type, title, state, who has them, hours left and backlog order |
-| `{project}/_apis/work/predefinedqueries/AssignedToMe?includeCompleted=false&$top=500` | every refresh, only while My Work shows + Sprint Tasks or + All My Tasks | the work items assigned to you in the team's project, by ID, in any sprint or none, done ones left out |
+| `{project}/_apis/work/predefinedqueries/AssignedToMe?includeCompleted=false&$top=500` | every refresh, only while My Work shows + Sprint Tasks or + All My Tasks, or a window's Sprint page shows All My Open Work | the work items assigned to you in the team's project, by ID, in any sprint or none, done ones left out |
 | `_apis/wit/workitems?ids=…&fields=…` | with it, 200 work items a request, for those the sprint's board doesn't have | the same, with the iteration each is in |
-| `{project}/{team}/_apis/work/teamsettings/iterations` | only with Make Changes in Azure DevOps on, as you move a task or bug of yours to the team's next sprint on My Work, unless it found that sprint within the hour | the team's sprints, past, current and future, with their dates, kept in memory only, for the one after the current one ([Moving a task to a sprint](#moving-a-task-to-a-sprint)) |
+| `{project}/{team}/_apis/work/teamsettings/iterations` | every hour while a window shows the Sprint page; and only with Make Changes in Azure DevOps on, as you move a task or bug of yours to the team's next sprint, unless it found that sprint within the hour | the team's sprints, past, current and future, with their dates, kept in memory only, for the page's title menu and **‹ ›**, and for the one after the current one ([Moving a task to a sprint](#moving-a-task-to-a-sprint)) |
+| `{project}/{team}/_apis/work/teamsettings/iterations/{id}/workitems`, then `_apis/wit/workitems?ids=…&fields=…` | every refresh, while a window's Sprint page shows another of the team's sprints, 200 work items a request | that sprint's work items, as for the current one |
+| `_apis/wit/workitems?ids=…&$expand=relations`, then `_apis/wit/workitems?ids=…&fields=…` | every refresh, while a window's Sprint page shows All My Open Work, after your work outside the sprint, 200 work items a request | the stories and bugs your open tasks are under, with all their fields and links, and every work item under them, wherever it is, with the iteration each is in, kept in memory only |
 | `_apis/wit/workitems/{id}?$expand=relations` | when you open a work item's details, unless they were read less than a minute ago; and again when the sprint, or for one outside it My Work's read of your work there, shows it changed, or no longer has it, while they show | all its fields, its links, attachments and web pages, and which of its long text fields are Markdown |
 | `{project}/_apis/wit/workItems/{id}/comments?$top=50&order=desc&$expand=renderedText` | with it | its latest 50 comments, as written and as HTML, and how many it has |
 | `_apis/wit/workitems?ids=…&fields=…` | with it, for a work item that links to others: one request, for up to 200 | what the work items it links to are, and where they stand |
@@ -3595,6 +3599,45 @@ the sprint, with why, so the team picker's gaps are explained. Azure DevOps keep
 after it's over, when the team stops planning sprints, so a sprint counts only while today is one of
 its days: its first and last days are dates, which Azure DevOps keeps in UTC, and today is the day
 it is on your Mac.
+
+**Another sprint.** The Sprint page's title is a menu (`PageHeader`'s title menu, `SprintTitleMenu`): **All My Open
+Work**, then the team's sprints, the latest at the top: the three to come soonest, the one going on, the four before it,
+and the rest under **Earlier Sprints** (`TeamSprintList.sections`), each with its dates. They're those Azure DevOps
+lists for the team, past, current and future (`ADOEndpoint.teamIterations`), read with one GET as a window's page comes
+on screen, again every hour while one shows it, and kept in memory only (`SprintEngine.setPage`, `readSprintList`);
+until they are, the menu says they're being read, or why they couldn't be, as do **‹ ›**' tips, and they're read again
+each refresh (`SprintSnapshot.sprintsProblem`, `SprintPageText.sprintsUnknown`). They're in the order they come: by
+their first days, those without dates as Azure DevOps lists them, any it says the team is past first, the others last
+(`TeamSprintList`). **‹ ›** after the title, and ⌥⌘← ⌥⌘→, show the one before or after the one shown; with none going
+on, the last that started before today, or the first to start after it, those without dates where Azure DevOps says the
+team is, past them or not (`TeamSprintList.before`, `after`, `laterFrom`, `SprintStepper`). Another sprint's board is
+read as the current one's, with two requests and one more per 200 work items, each refresh while a window shows it
+(`PageReads.sprint`, `readBrowsed`), one you chose since taking nothing of a read that was under way; it shows as the
+current one does, its summary saying it's over, with a full gray ring, or how many days until it starts
+(`SprintPageText.timeHeadline`), and its work items' details and states work as the current sprint's do, a change of
+state going from the newest copy BriefBar read of one (`SprintStore.pageItem`, `StateChanges.item`). Which sprint shows
+is the page's own, in memory only (`SprintStore.pageShows`), as the team's sprints have it each time they're read,
+renamed or given other days since you chose it: the one going on once BriefBar starts again, you choose another team,
+someone else signs in, or the one chosen becomes the one going on; the sidebar, the widgets, the menu bar, My Work, the
+agents' tools and the command line keep to the one going on. **Back to Sprint 42**, in the header's controls, brings it
+back.
+
+**All My Open Work** shows your open tasks and bugs in every sprint of the team's project, and in none (`AllMyWork`):
+those the sprint's board has that are yours and not done (`SprintBoard.myWork`), and those outside it, through Azure
+DevOps' Assigned to me query, as My Work reads them (`OutsideWork`, which the page wants read, with their pull requests,
+as + All My Tasks does, while it shows it); and, after them, each refresh, the stories and bugs your tasks are under,
+with all their fields and links, which list what's under them, then those work items, wherever they are, 200 a request
+(`readStories`, `StoryTasks`). It waits for both before it shows. Your work goes by its iteration: the sprint going on
+first, then each sprint that's over, the latest first, then each to come, the soonest first, by the team's sprints'
+days, or, for one without, where it comes among them, or by its name beside the sprint going on, as the Board orders
+them; iterations whose days aren't known; then the project's own, **No Sprint**. In each, a card for each story or bug
+your tasks are under, as the board has it, else as read for them, with yours in it; one for each bug of yours, which is
+its own work, and each story of yours without tasks; and one for the tasks under no story known. A story none of whose
+open tasks is anyone else's, as what's under it was read and the board has it, whichever changed last of each, lists its
+closed tasks too, crossed out, and how many of its tasks are done, which shows only once a card lists some done. Removed
+ones never show, nor do done ones otherwise. Its summary counts yours in progress and to do, the hours left, and where
+they are, what's in sprints that are over in orange, and what's in iterations whose days aren't known as in other
+sprints, apart from those to come (`AllMyWorkHero`, `SprintPageText.places`).
 
 **The board.** The sprint's work items come with their hierarchy: each story or bug, with the tasks
 under it. Which types are tasks comes from the team's settings (a team can track bugs as tasks),

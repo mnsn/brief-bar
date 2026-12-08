@@ -339,6 +339,11 @@ public actor LinkEngine {
         /// The sprint's work items, whose pull requests it reads while `sprintShows`.
         public var sprintItems: Set<WorkItemKey>
         public var sprintShows: Bool
+        /// The work items the Sprint page shows besides the sprint's, another sprint's or the stories of your open work, whose
+        /// pull requests it reads with the sprint's, while `sprintShows`. Nothing else counts them: their dependencies and
+        /// Related links aren't kept, and one linked to your pull requests is read as such, as if the page didn't show it, so
+        /// that what the page shows changes nothing of the stories your pull requests are for, or of My Work's Map.
+        public var pageItems: Set<WorkItemKey>
         /// Linked things that no list shows, to read what they are.
         public var workItemLookups: Set<WorkItemKey>
         public var pullRequestLookups: Set<PRKey>
@@ -355,13 +360,15 @@ public actor LinkEngine {
 
         public init(
             pullRequests: [PRKey: Place] = [:], sprintItems: Set<WorkItemKey> = [], sprintShows: Bool = false,
-            workItemLookups: Set<WorkItemKey> = [], pullRequestLookups: Set<PRKey> = [], wantsStories: Bool = false,
+            pageItems: Set<WorkItemKey> = [], workItemLookups: Set<WorkItemKey> = [], pullRequestLookups: Set<PRKey> = [],
+            wantsStories: Bool = false,
             parentLookups: Set<WorkItemKey> = [], mapParents: Set<WorkItemKey> = []
         ) {
             self.pullRequests = Dictionary(pullRequests.map { (PRKey($0.key.organization.lowercased(), $0.key.number), $0.value) },
                                            uniquingKeysWith: { first, _ in first })
             self.sprintItems = sprintItems
             self.sprintShows = sprintShows
+            self.pageItems = pageItems
             self.workItemLookups = workItemLookups
             self.pullRequestLookups = Set(pullRequestLookups.map { PRKey($0.organization.lowercased(), $0.number) })
             self.wantsStories = wantsStories
@@ -386,7 +393,9 @@ public actor LinkEngine {
     private var inputs = Inputs()
     private var links = WorkLinks()
     private var pullRequestsRead: [PRKey: Date] = [:]
-    private var sprintRead: (items: Set<WorkItemKey>, at: Date)?
+    /// The work items the last read of the sprint's links read, those the page showed too, and those of the sprint alone, whose
+    /// dependencies and Related links it kept; when.
+    private var sprintRead: (items: Set<WorkItemKey>, sprint: Set<WorkItemKey>, at: Date)?
     private var workItemsRead: [WorkItemKey: Date] = [:]
     /// The linked work items whose last read had what stories want, their parent and place in the backlog: what's kept of
     /// the rest doesn't say whether a task has a parent (`WorkLinks.partlyRead`).
@@ -504,7 +513,7 @@ public actor LinkEngine {
         for key in wantedPullRequests().filter(named.contains).sorted().prefix(Self.mostRereads) {
             asked["lookup \(key)"] = date
         }
-        if !inputs.sprintItems.isDisjoint(with: workItems) { asked["sprint"] = date }
+        if !inputs.sprintItems.union(inputs.pageItems).isDisjoint(with: workItems) { asked["sprint"] = date }
         for key in wantedWorkItems().filter(workItems.contains).sorted().prefix(Self.mostRereads) {
             asked["wi \(key)"] = date
         }
@@ -590,13 +599,16 @@ public actor LinkEngine {
         }
     }
 
-    /// The sprint's work items' pull requests, while it shows: when its work items change, and every quarter of an hour.
+    /// The sprint's work items' pull requests, and those of what the Sprint page shows besides, while it shows: when either's
+    /// work items change, as when one the page showed comes into the sprint, whose links then count, and every quarter of an
+    /// hour. Their dependencies and Related links, the sprint's only.
     private func readPullRequestsOfSprint(at date: Date) async throws {
-        guard inputs.sprintShows, !inputs.sprintItems.isEmpty else { return }
-        if let sprintRead, sprintRead.items == inputs.sprintItems, date.timeIntervalSince(sprintRead.at) < Self.relinkAfter,
-           !isAsked("sprint", read: sprintRead.at) { return }
+        let inSprint = inputs.sprintItems
+        let items = inSprint.union(inputs.pageItems)
+        guard inputs.sprintShows, !items.isEmpty else { return }
+        if let sprintRead, sprintRead.items == items, sprintRead.sprint == inSprint,
+           date.timeIntervalSince(sprintRead.at) < Self.relinkAfter, !isAsked("sprint", read: sprintRead.at) { return }
         if let failed = failures["sprint"], date.timeIntervalSince(failed) < Self.relinkAfter { return }
-        let items = inputs.sprintItems
         var found: [WorkItemKey: [PRKey]] = [:]
         var dependencies: Set<WorkDependency> = []
         var related: Set<RelatedWork> = []
@@ -620,17 +632,18 @@ public actor LinkEngine {
                 }
             }
         }
-        // Of what the sprint has now: what it no longer has went while it read, as `prune()` takes it away.
+        // Of what the sprint, and the page, have now: what they no longer have went while it read, as `prune()` takes it away.
         let sprint = inputs.sprintItems
-        links.pullRequestsOfWorkItems = found.filter { sprint.contains($0.key) && !$0.value.isEmpty }
+        let shown = sprint.union(inputs.pageItems)
+        links.pullRequestsOfWorkItems = found.filter { shown.contains($0.key) && !$0.value.isEmpty }
         readDependencies = dependencies.filter { sprint.contains($0.before) || sprint.contains($0.after) }
         readRelated = related.filter { sprint.contains($0.first) || sprint.contains($0.second) }
-        // What BriefBar changed before this read started, Azure DevOps says now, where it read either end; of work items
-        // the sprint doesn't have, no read says, so it stays.
+        // What BriefBar changed before this read started, Azure DevOps says now, where it read either end in the sprint; of
+        // work items the sprint doesn't have, no read says, so it stays.
         dependencyChanges = dependencyChanges.filter { dependency, change in
-            change.at > date || !items.contains(dependency.before) && !items.contains(dependency.after)
+            change.at > date || !inSprint.contains(dependency.before) && !inSprint.contains(dependency.after)
         }
-        sprintRead = (items, date)
+        sprintRead = (items, inSprint, date)
         failures["sprint"] = nil
         settle("sprint", readAt: date)
     }
@@ -845,12 +858,13 @@ public actor LinkEngine {
         if case .throttled = error as? ADOError { throw error }
     }
 
-    /// Forgets what's no longer listed, or in the sprint, and the parents no longer wanted.
+    /// Forgets what's no longer listed, or in the sprint or on the page, and the parents no longer wanted.
     private func prune() {
         let listed = Set(inputs.pullRequests.keys)
         links.workItemsOfPullRequests = links.workItemsOfPullRequests.filter { listed.contains($0.key) }
         pullRequestsRead = pullRequestsRead.filter { listed.contains($0.key) }
-        links.pullRequestsOfWorkItems = links.pullRequestsOfWorkItems.filter { inputs.sprintItems.contains($0.key) }
+        let shown = inputs.sprintItems.union(inputs.pageItems)
+        links.pullRequestsOfWorkItems = links.pullRequestsOfWorkItems.filter { shown.contains($0.key) }
         let sprint = inputs.sprintItems
         readDependencies = readDependencies.filter { sprint.contains($0.before) || sprint.contains($0.after) }
         readRelated = readRelated.filter { sprint.contains($0.first) || sprint.contains($0.second) }
