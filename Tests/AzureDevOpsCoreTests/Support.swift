@@ -113,11 +113,12 @@ enum Fixture {
          "uniqueName": unique ?? (person.isBot ? "Build\\\(person.id)" : "\(person.firstName.lowercased())@contoso.com")]
     }
 
-    static func reviewer(_ person: Person, vote: Int = 0, required: Bool = false, group: Bool = false) -> [String: Any] {
+    static func reviewer(_ person: Person, vote: Int = 0, required: Bool = false, group: Bool = false, declined: Bool = false) -> [String: Any] {
         var json = identity(person)
         json["vote"] = vote
         json["isRequired"] = required
         if group { json["isContainer"] = true }
+        if declined { json["hasDeclined"] = true }
         return json
     }
 

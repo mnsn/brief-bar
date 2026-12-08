@@ -1091,7 +1091,9 @@ struct AzureDevOpsAgent: Sendable {
         guard let text = link?.string, let found = PullRequestLink.find(in: text).first else {
             throw MCPToolError("That isn't a pull request's link, such as https://dev.azure.com/org/project/_git/repo/pullrequest/123.")
         }
-        let listed = await reader.pullRequests(now: now).records.first { $0.id == found.key && !$0.isWatched && $0.role != .linked }
+        let listed = await reader.pullRequests(now: now).records.first {
+            $0.id == found.key && !$0.isWatched && $0.role != .linked && !$0.youDeclined
+        }
         if let listed {
             return "BriefBar lists !\(found.number) already, as \(listed.role == .author ? "yours" : "one you review")."
         }

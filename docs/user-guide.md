@@ -327,7 +327,13 @@ Apple Intelligence sums up the newest of each.
 | **To Review** | Review requests you've seen but haven't voted on |
 | **Waiting** | Your pull requests waiting for reviewers, a build or a requirement, and reviews you're waiting on the author for |
 | **Done** | Completed or abandoned in the last day, and while the pipelines that run after it merged are still going or wait for an approval |
-| **Idle** | Drafts, pull requests without activity for two weeks, and reviews you've approved or declined |
+| **Idle** | Drafts, pull requests without activity for two weeks, reviews you've approved, and those you declined that you watch |
+
+**Reviews you decline.** Decline to review a pull request in Azure DevOps and it leaves your lists, its mission
+included, as one you're not on: it's back only while someone mentions you or replies to you there, or sends it to you
+in a chat, and then in **Answered** until you've seen that you answered. New commits don't bring it back. To keep
+following it anyway, watch it with **Watch a Pull Request…** in [Settings › Pull Requests](#settings): it stays in
+**Idle** as **You declined**.
 
 **Whose it is.** A pull request that isn't yours, one you review or one someone sent you, shows its author: their
 initials, on a circle of a color that's always theirs, and their first name, such as **Jordan**. It's at the end of its
@@ -439,7 +445,7 @@ its pull requests wait for their authors' changes, or you approved them, it fold
 again to fold it. It opens by itself once one of them asks for your review again, such as with new commits since your
 vote, and never folds while you search; the Map, beside it, draws them in a **Reviews** band, first too. A mission with
 no card to show leaves the Board, though List and the Map still show it, such as one whose pull requests are teammates'
-you declined, or were
+you finished reviewing, or were
 abandoned, or, once you hide Merged, all merged. **Lanes: None** puts every card in one. A card shows its marks under
 why it's there, such as **✕ Build failed** or **✋ Sam wants changes**, and, with [Show Links](#links) on, its links' capsules
 beside its stage, as its row has them, such as the one for the Copilot sessions on it. A mission's header names the
