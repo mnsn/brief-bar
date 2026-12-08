@@ -246,6 +246,30 @@ import Testing
         #expect(work.groups.first?.rows.first?.tasks.map(\.id) == [31])
     }
 
+    /// What was read of a story's tasks and the sprint's board's of them, the newest copy of each: a read of the stories that
+    /// failed keeps what it read before, while the board, read since, has Sam's task reopened, so yours aren't all that's left
+    /// of the story; and the other way round, the stories read after the board found it closed.
+    @Test func aStorysTasksAreTheNewestOfWhatWasReadAndTheBoards() throws {
+        let story = WorkItemKey(Fixture.org, 4)
+        func task(_ state: String, changed: TimeInterval) -> WorkItem {
+            var task = Self.item(6, state: state, who: People.sam, parent: 4, rank: 2)
+            task.changedAt = t(changed)
+            return task
+        }
+        func cards(board: SprintBoard, read: WorkItem) -> [Int] {
+            let stories = StoryTasks(
+                tasks: [story: [Self.item(5, parent: 4, rank: 1), read]], readAt: t(-3 * day), problem: "Azure DevOps answered with HTTP 500."
+            )
+            let outside = OutsideWork(items: [], sprintPath: board.sprint.path, readAt: t(0))
+            let work = AllMyWork.make(board: board, outside: outside, stories: stories, sprints: nil, now: t(0), calendar: WorkFixture.utc)
+            return work.groups.first?.rows.first { $0.parent?.key == story }?.tasks.map(\.id) ?? []
+        }
+        let reopened = try Self.board().changingState(task("Active", changed: 0))
+        #expect(cards(board: reopened, read: task("Closed", changed: -3 * day)) == [5])
+        let open = try Self.board().changingState(task("Active", changed: -day))
+        #expect(cards(board: open, read: task("Closed", changed: 0)) == [5, 6])
+    }
+
     // MARK: Reading
 
     private func engine(_ server: StubServer) -> SprintEngine {
@@ -392,6 +416,19 @@ import Testing
         snapshot = await engine.currentSnapshot()
         #expect(snapshot.sprints?.sprints.map(\.name) == ["Sprint 6", "Sprint 7"])
         #expect(snapshot.sprintsProblem == nil)
+    }
+
+    /// The sprint the page chose, renamed or given other days since it chose it, is read as the team's sprints have it now.
+    @Test func readsTheChosenSprintAsTheTeamsSprintsHaveItNow() async throws {
+        let server = StubServer()
+        serve(server)
+        let engine = engine(server)
+        let chosen = Sprint(id: "i6", name: "Sprint 6 (old)", path: "Shop\\Sprint 6 (old)", start: nil, finish: nil)
+        await engine.setPage(SprintEngine.PageReads(sprint: chosen))
+        await engine.refreshNow()
+        let browsed = try #require(await engine.currentSnapshot().browsed)
+        #expect(browsed.sprint.name == "Sprint 6" && browsed.sprint.path == "Shop\\Sprint 6" && browsed.sprint.start != nil)
+        #expect(browsed.rows.map(\.id) == [20])
     }
 
     /// The page no longer wants what a refresh is about to read for it, as its window left it while a widget keeps the sprint

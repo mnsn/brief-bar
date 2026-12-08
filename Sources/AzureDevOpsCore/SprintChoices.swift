@@ -410,8 +410,8 @@ public struct AllMyWork: Sendable, Equatable {
 
     /// A group's cards: a story's, or a bug's, that your tasks are under, as the sprint's board, else what was read of the
     /// stories, has it, with them; one for each story or bug of yours that's its own card; then the tasks under no story
-    /// known, together. A story none of whose open tasks is anyone else's, as what was read of it has its tasks, lists its
-    /// closed tasks too.
+    /// known, together. A story none of whose open tasks is anyone else's, as what was read of its tasks and the sprint's board
+    /// have them (`newest`), lists its closed tasks too.
     private static func rows(
         _ entries: [(item: WorkItem, isOwn: Bool)], board: SprintBoard?, stories: StoryTasks?, yours: Set<WorkItemKey>
     ) -> [SprintBoard.Row] {
@@ -436,7 +436,7 @@ public struct AllMyWork: Sendable, Equatable {
         }
         var rows = order.compactMap { key -> SprintBoard.Row? in
             guard var row = cards[key], let story = row.parent else { return nil }
-            let known = stories?.tasks[key] ?? board?.rows.first { $0.parent?.key == key }?.tasks ?? []
+            let known = newest(stories?.tasks[key] ?? [], board?.rows.first { $0.parent?.key == key }?.tasks ?? [])
             let others = known.filter { !yours.contains($0.key) && $0.category != .removed }
             if !others.isEmpty, others.allSatisfy(\.isDone) {
                 let shown = Set(row.tasks.map(\.key))
@@ -451,6 +451,21 @@ public struct AllMyWork: Sendable, Equatable {
             rows.append(SprintBoard.Row(parent: nil, tasks: loose.sorted(by: WorkItem.ordered)))
         }
         return rows
+    }
+
+    /// A story's tasks as what was read of them and the sprint's board have them, which a refresh reads too: of one both have,
+    /// whichever changed last, the board's if neither did, as a read of the stories that failed keeps what it read before, and
+    /// the board may have it reopened, or closed, since; then those only the board has.
+    private static func newest(_ read: [WorkItem], _ onBoard: [WorkItem]) -> [WorkItem] {
+        var tasks = read
+        for task in onBoard {
+            guard let index = tasks.firstIndex(where: { $0.key == task.key }) else {
+                tasks.append(task)
+                continue
+            }
+            if (task.changedAt ?? .distantPast) >= (tasks[index].changedAt ?? .distantPast) { tasks[index] = task }
+        }
+        return tasks
     }
 
     /// A story or bug as the sprint's board has it, the freshest, else as what was read of the stories has it; not one that

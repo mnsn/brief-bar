@@ -393,7 +393,9 @@ public actor LinkEngine {
     private var inputs = Inputs()
     private var links = WorkLinks()
     private var pullRequestsRead: [PRKey: Date] = [:]
-    private var sprintRead: (items: Set<WorkItemKey>, at: Date)?
+    /// The work items the last read of the sprint's links read, those the page showed too, and those of the sprint alone, whose
+    /// dependencies and Related links it kept; when.
+    private var sprintRead: (items: Set<WorkItemKey>, sprint: Set<WorkItemKey>, at: Date)?
     private var workItemsRead: [WorkItemKey: Date] = [:]
     /// The linked work items whose last read had what stories want, their parent and place in the backlog: what's kept of
     /// the rest doesn't say whether a task has a parent (`WorkLinks.partlyRead`).
@@ -597,14 +599,15 @@ public actor LinkEngine {
         }
     }
 
-    /// The sprint's work items' pull requests, and those of what the Sprint page shows besides, while it shows: when its work
-    /// items change, and every quarter of an hour. Their dependencies and Related links, the sprint's only.
+    /// The sprint's work items' pull requests, and those of what the Sprint page shows besides, while it shows: when either's
+    /// work items change, as when one the page showed comes into the sprint, whose links then count, and every quarter of an
+    /// hour. Their dependencies and Related links, the sprint's only.
     private func readPullRequestsOfSprint(at date: Date) async throws {
         let inSprint = inputs.sprintItems
         let items = inSprint.union(inputs.pageItems)
         guard inputs.sprintShows, !items.isEmpty else { return }
-        if let sprintRead, sprintRead.items == items, date.timeIntervalSince(sprintRead.at) < Self.relinkAfter,
-           !isAsked("sprint", read: sprintRead.at) { return }
+        if let sprintRead, sprintRead.items == items, sprintRead.sprint == inSprint,
+           date.timeIntervalSince(sprintRead.at) < Self.relinkAfter, !isAsked("sprint", read: sprintRead.at) { return }
         if let failed = failures["sprint"], date.timeIntervalSince(failed) < Self.relinkAfter { return }
         var found: [WorkItemKey: [PRKey]] = [:]
         var dependencies: Set<WorkDependency> = []
@@ -640,7 +643,7 @@ public actor LinkEngine {
         dependencyChanges = dependencyChanges.filter { dependency, change in
             change.at > date || !inSprint.contains(dependency.before) && !inSprint.contains(dependency.after)
         }
-        sprintRead = (items, date)
+        sprintRead = (items, inSprint, date)
         failures["sprint"] = nil
         settle("sprint", readAt: date)
     }

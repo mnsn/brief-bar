@@ -581,7 +581,11 @@ public actor SprintEngine {
     private func readPage(of team: TeamRef, at date: Date) async throws {
         guard page != nil else { return }
         try await readSprintList(of: team, at: date)
-        if let sprint = page?.sprint { try await readBrowsed(sprint, of: team) }
+        if let sprint = page?.sprint {
+            // As the team's sprints have it now: renamed, or given other days, since the page chose it.
+            let renewed = sprintList.flatMap { $0.team == team.id ? $0.list.sprints.first { $0.id == sprint.id } : nil }
+            try await readBrowsed(renewed ?? sprint, of: team)
+        }
         if page?.stories == true { try await readStories(of: team, at: date) }
     }
 

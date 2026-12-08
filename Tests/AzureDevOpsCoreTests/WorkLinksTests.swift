@@ -327,6 +327,29 @@ import Testing
         #expect(await engine.currentLinks().pullRequestsOfWorkItems[onPage] == nil)
     }
 
+    /// One the page showed that comes into the sprint, as a task of yours you moved to it: its dependencies count once it's
+    /// there, read again at once though they're the same work items.
+    @Test func oneThePageShowedThatComesIntoTheSprintHasItsDependenciesRead() async {
+        let server = StubServer()
+        func predecessor(_ id: Int) -> [String: Any] {
+            ["rel": WorkDependency.predecessor, "url": "https://dev.azure.com/contoso/_apis/wit/workItems/\(id)"]
+        }
+        server.on("/_apis/wit/workitems", query: ["$expand": "relations"], json: Fixture.list([
+            ["id": 5101, "relations": [predecessor(9002)]], ["id": 5150, "relations": [predecessor(9001)]],
+        ]))
+        let engine = engine(server, clock: Clock())
+        let inSprint = WorkItemKey("contoso", 5101)
+        let moved = WorkItemKey("contoso", 5150)
+        await engine.update(.init(sprintItems: [inSprint], sprintShows: true, pageItems: [moved]))
+        #expect(await engine.currentLinks().dependencies == [WorkDependency(WorkItemKey("contoso", 9002), inSprint)])
+
+        await engine.update(.init(sprintItems: [inSprint, moved], sprintShows: true))
+        #expect(await engine.currentLinks().dependencies == [
+            WorkDependency(WorkItemKey("contoso", 9002), inSprint), WorkDependency(WorkItemKey("contoso", 9001), moved),
+        ])
+        #expect(server.requests.filter { $0.url?.query?.contains("$expand=relations") == true }.count == 2)
+    }
+
     @Test func whatCantBeReadIsTriedAgainAnHourLaterWithoutHoldingUpTheRest() async {
         let server = StubServer()
         server.on("/pullRequests/7/workitems") { _ in .status(403) }

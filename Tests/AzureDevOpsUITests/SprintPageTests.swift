@@ -191,6 +191,31 @@ import Testing
         #expect(sprint.pageProblem == nil)
     }
 
+    /// The sprint chosen, renamed or given other days in Azure DevOps since, shows as the team's sprints have it once they're
+    /// read again, its task board's link too; what was read of its board stays.
+    @Test func theChosenSprintFollowsTheTeamsSprints() throws {
+        let sprint = live()
+        let previous = try sprintNamed("Sprint 41")
+        sprint.show(.sprint(previous))
+        sprint.receive(SprintSnapshot(
+            board: sprint.board, hasLoaded: true, outside: sprint.outside, account: "tenant/robin", sprints: sprint.sprints,
+            browsed: DemoData.sprintBoard(for: previous, now: Self.now), stories: sprint.stories
+        ))
+        var renamed = previous
+        renamed.name = "Sprint 41 (hardening)"
+        renamed.path = previous.path + " (hardening)"
+        renamed.finish = previous.finish?.addingTimeInterval(86_400)
+        var list = try #require(sprint.sprints)
+        list.sprints = list.sprints.map { $0.id == previous.id ? renamed : $0 }
+        sprint.receive(SprintSnapshot(
+            board: sprint.board, hasLoaded: true, outside: sprint.outside, account: "tenant/robin", sprints: list,
+            browsed: sprint.browsed, stories: sprint.stories
+        ))
+        #expect(sprint.pageShows == .sprint(renamed))
+        #expect(sprint.pageURL == sprint.board?.team.taskboardURL(sprint: renamed))
+        #expect(sprint.pageBoard?.sprint.id == previous.id)
+    }
+
     /// The details follow the newest of what several reads have of a work item, as one may no longer be read, such as your work
     /// outside the sprint once the page shows another sprint, where it stood first.
     @Test func theDetailsFollowTheNewestCopyOfAWorkItem() {

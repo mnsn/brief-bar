@@ -3616,10 +3616,11 @@ read as the current one's, with two requests and one more per 200 work items, ea
 current one does, its summary saying it's over, with a full gray ring, or how many days until it starts
 (`SprintPageText.timeHeadline`), and its work items' details and states work as the current sprint's do, a change of
 state going from the newest copy BriefBar read of one (`SprintStore.pageItem`, `StateChanges.item`). Which sprint shows
-is the page's own, in memory only (`SprintStore.pageShows`): the one going on once BriefBar starts again, you choose
-another team, someone else signs in, or the one chosen becomes the one going on; the sidebar, the widgets, the menu bar,
-My Work, the agents' tools and the command line keep to the one going on. **Back to Sprint 42**, in the header's
-controls, brings it back.
+is the page's own, in memory only (`SprintStore.pageShows`), as the team's sprints have it each time they're read,
+renamed or given other days since you chose it: the one going on once BriefBar starts again, you choose another team,
+someone else signs in, or the one chosen becomes the one going on; the sidebar, the widgets, the menu bar, My Work, the
+agents' tools and the command line keep to the one going on. **Back to Sprint 42**, in the header's controls, brings it
+back.
 
 **All My Open Work** shows your open tasks and bugs in every sprint of the team's project, and in none (`AllMyWork`):
 those the sprint's board has that are yours and not done (`SprintBoard.myWork`), and those outside it, through Azure
@@ -3627,16 +3628,16 @@ DevOps' Assigned to me query, as My Work reads them (`OutsideWork`, which the pa
 as + All My Tasks does, while it shows it); and, after them, each refresh, the stories and bugs your tasks are under,
 with all their fields and links, which list what's under them, then those work items, wherever they are, 200 a request
 (`readStories`, `StoryTasks`). It waits for both before it shows. Your work goes by its iteration: the sprint going on
-first, then each sprint that's over, the latest first, then each to come, the soonest first, by the team's sprints' days,
-or, for one without, where it comes among them, or by its name beside the sprint going on, as the Board orders them;
-iterations whose days aren't known; then the project's own, **No Sprint**. In each, a card for each story or bug your
-tasks are under, as the board has it, else as read for them, with yours in it; one for each bug of yours, which is its
-own work, and each story of yours without tasks; and one for the tasks under no story known. A story none of whose open
-tasks is anyone else's, as what's under it was read, else as the board has it, lists its closed tasks too, crossed out,
-and how many of its tasks are done, which shows only once a card lists some done. Removed ones never show, nor do done
-ones otherwise. Its summary counts yours in progress and to do, the hours left, and where they are, what's in sprints
-that are over in orange, and what's in iterations whose days aren't known as in other sprints, apart from those to come
-(`AllMyWorkHero`, `SprintPageText.places`).
+first, then each sprint that's over, the latest first, then each to come, the soonest first, by the team's sprints'
+days, or, for one without, where it comes among them, or by its name beside the sprint going on, as the Board orders
+them; iterations whose days aren't known; then the project's own, **No Sprint**. In each, a card for each story or bug
+your tasks are under, as the board has it, else as read for them, with yours in it; one for each bug of yours, which is
+its own work, and each story of yours without tasks; and one for the tasks under no story known. A story none of whose
+open tasks is anyone else's, as what's under it was read and the board has it, whichever changed last of each, lists its
+closed tasks too, crossed out, and how many of its tasks are done, which shows only once a card lists some done. Removed
+ones never show, nor do done ones otherwise. Its summary counts yours in progress and to do, the hours left, and where
+they are, what's in sprints that are over in orange, and what's in iterations whose days aren't known as in other
+sprints, apart from those to come (`AllMyWorkHero`, `SprintPageText.places`).
 
 **The board.** The sprint's work items come with their hierarchy: each story or bug, with the tasks
 under it. Which types are tasks comes from the team's settings (a team can track bugs as tasks),

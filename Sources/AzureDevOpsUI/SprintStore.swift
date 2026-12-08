@@ -217,7 +217,14 @@ final class SprintStore: ObservableObject {
             }
             outside = snapshot.outside
         }
-        if sprints != snapshot.sprints { sprints = snapshot.sprints }
+        if sprints != snapshot.sprints {
+            sprints = snapshot.sprints
+            // The sprint chosen, as the team's sprints have it now: renamed, or given other days, since it was chosen.
+            if let chosen = browsedSprint, let renewed = sprints?.sprints.first(where: { $0.id == chosen.id }), renewed != chosen {
+                pageShows = .sprint(renewed)
+                updatePage()
+            }
+        }
         if sprintsProblem != snapshot.sprintsProblem {
             if let problem = snapshot.sprintsProblem { Log.app.error("Sprint: your team's sprints: \(problem, privacy: .public)") }
             sprintsProblem = snapshot.sprintsProblem
