@@ -10,6 +10,9 @@ import Foundation
 @MainActor
 final class SessionStore: ObservableObject {
     @Published private(set) var sessions: [SessionSnapshot] = []
+    /// The sessions as each one stands itself, before Nest Sessions Under Their Parents lists a parent that finished with
+    /// the sessions it started that still run, as waiting for them: what a Razer Naga's lights show (`NagaLights`).
+    @Published private(set) var unnestedSessions: [SessionSnapshot] = []
     @Published private(set) var counts = PhaseCounts()
     /// Reference time for relative labels; ticks every 15 s.
     @Published private(set) var now = Date()
@@ -139,6 +142,7 @@ final class SessionStore: ObservableObject {
         cancellables.removeAll()
         state = EngineSnapshot()
         sessions = []
+        unnestedSessions = []
         tasks = [:]
         orderSessions = []
         counts = PhaseCounts()
@@ -322,6 +326,7 @@ final class SessionStore: ObservableObject {
         self.now = now
         // Before the sessions, which Show Links reads them with.
         if shown != tasks { tasks = shown }
+        if sorted != unnestedSessions { unnestedSessions = sorted }
         if shownSessions != sessions { sessions = shownSessions }
         let newCounts = PhaseCounts(shownSessions)
         if newCounts != counts { counts = newCounts }

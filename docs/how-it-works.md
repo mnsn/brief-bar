@@ -5061,22 +5061,24 @@ it applies. A few more details:
   scroll wheel's, its logo's and its side buttons', from the sessions BriefBar lists (`SessionLights`, `NagaLights`):
   all in Needs You's color while one needs you; else the side buttons in Running's while one runs, and the sessions
   whose latest turn ended, newest first by when it ended, in Finished's or, for one that failed, was interrupted or
-  stopped responding, Stopped's, whether or not they're still highlighted. BriefBar sends what OpenRazer's driver does
-  (`RazerNagaTrinity`): HID Set Report class requests for feature report 0 of the mouse's first interface, on its
-  default control pipe, each followed by Get Report for its status, through IOUSBLib, without opening the mouse. The
-  first puts the lights in the mode that shows a frame, the next sends a frame of the three colors, which the mouse
-  shows until it's unplugged, and doesn't keep. Opening the mouse or any of its HID interfaces would need Input
-  Monitoring, which lets an app read what you type, so BriefBar doesn't, and needs no permission. The colors are yours
-  to choose, yellow, blue, green and red at first, and the preferences keep only those you changed (`NagaPalette`).
-  Each is sent to the scroll wheel as it is, and tuned for the logo and the side buttons, whose LEDs differ
-  (`Color.onLogoOrSide`): where red and green mix, green takes away 105/255 of the smaller of the two, since their
-  green outshines their red, so yellow, (255, 255, 0), takes (255, 150, 0); and where blue leads, green adds 18/255 of
-  what blue has over the other two, so blue, (0, 0, 255), takes (0, 18, 255), without which it looked purple on the
-  side buttons. On a queue of its own, it sends a frame when the colors change, a second after a Trinity is plugged
-  in, and every two minutes, since the mouse may go back to its own lighting by itself, as it did a few seconds after
-  logging in once the Mac had slept while a KVM switch had the mouse: the same frame again doesn't show. It sends a
-  frame of black when you turn the setting or GitHub Copilot off, or quit. Without the mouse there's nothing to send
-  to. Only the app itself sets the lights: never the demo, `--render`, the command line or a test.
+  stopped responding, Stopped's, whether or not they're still highlighted: each as it stands itself, before Nest
+  Sessions Under Their Parents lists a parent that finished with the sessions it started that still run, as waiting
+  for them (`SessionStore.unnestedSessions`), so the list's settings don't change the lights. BriefBar sends what
+  OpenRazer's driver does (`RazerNagaTrinity`): HID Set Report class requests for feature report 0 of the mouse's
+  first interface, on its default control pipe, each followed by Get Report for its status, through IOUSBLib, without
+  opening the mouse. The first puts the lights in the mode that shows a frame, the next sends a frame of the three
+  colors, which the mouse shows until it's unplugged, and doesn't keep. Opening the mouse or any of its HID interfaces
+  would need Input Monitoring, which lets an app read what you type, so BriefBar doesn't, and needs no permission. The
+  colors are yours to choose, yellow, blue, green and red at first, and the preferences keep only those you changed
+  (`NagaPalette`). Each is sent to the scroll wheel as it is, and tuned for the logo and the side buttons, whose LEDs
+  differ (`Color.onLogoOrSide`): where red and green mix, green takes away 105/255 of the smaller of the two, since
+  their green outshines their red, so yellow, (255, 255, 0), takes (255, 150, 0); and where blue leads, green adds
+  18/255 of what blue has over the other two, so blue, (0, 0, 255), takes (0, 18, 255), without which it looked purple
+  on the side buttons. On a queue of its own, it sends a frame when the colors change, a second after a Trinity is
+  plugged in, and every two minutes, since the mouse may go back to its own lighting by itself, as it did a few
+  seconds after logging in once the Mac had slept while a KVM switch had the mouse: the same frame again doesn't show.
+  It sends a frame of black when you turn the setting or GitHub Copilot off, or quit. Without the mouse there's
+  nothing to send to. Only the app itself sets the lights: never the demo, `--render`, the command line or a test.
 - Clicking a session opens it through the Copilot app's `ghapp://sessions/<id>` link. Without the app
   (`CopilotApp.isInstalled`: nothing on the Mac opens `ghapp://` links), the sessions are the Copilot
   CLI's, and one opens with the CLI instead (`CLISession`), looked at again on each click. A session a

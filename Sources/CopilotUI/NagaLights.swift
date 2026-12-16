@@ -22,8 +22,9 @@ final class NagaLights {
 
     func start() {
         guard mouse != nil, observers.isEmpty else { return }
-        // After the change: a @Published value emits before it's set.
-        store.$sessions.map { _ in () }
+        // After the change: a @Published value emits before it's set. Each session as it stands itself, so that how the
+        // list nests them doesn't change the lights.
+        store.$unnestedSessions.map { _ in () }
             .merge(
                 with: store.$hasLoaded.map { _ in () }, settings.$showOnRazerNaga.map { _ in () },
                 settings.$nagaPalette.map { _ in () }
@@ -42,7 +43,7 @@ final class NagaLights {
 
     private func update() {
         guard let mouse, settings.showOnRazerNaga, store.hasLoaded else { return turnOff() }
-        let colors = NagaColors(SessionLights(store.sessions), palette: settings.nagaPalette)
+        let colors = NagaColors(SessionLights(store.unnestedSessions), palette: settings.nagaPalette)
         guard colors != shown else { return }
         shown = colors
         mouse.show(colors)

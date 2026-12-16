@@ -241,6 +241,33 @@ import Testing
         #expect(mouse.told.last == .turnOff)
     }
 
+    /// A session that finished while one it started still runs counts as finished on the mouse, as it is, though Nest
+    /// Sessions Under Their Parents lists it with that one, as waiting for it: the list's settings don't change the lights.
+    @Test func aRazerNagaShowsAParentThatFinishedWhileItsChildRuns() async {
+        let parent = "5e2a9c41-7d3b-4f86-b0e1-9c4d2a7f3e21", child = "8b1f4d72-3c9e-4a05-a6d8-2e7c1b9f0d32"
+        let at = Date().addingTimeInterval(-120)
+        var finished = SessionLogState()
+        finished.apply(LogEvent(timestamp: at, kind: .userMessage))
+        finished.apply(LogEvent(timestamp: at.addingTimeInterval(2), kind: .turnEnd(isSubagent: false)))
+        let defaults = MemoryDefaults()
+        defaults.set(true, forKey: "copilot.nestSessions")
+        defaults.set(true, forKey: "copilot.showOnRazerNaga")
+        let mouse = StandInMouse()
+        let source = CopilotSource(services: AppServices(defaults: defaults, isDemo: false), paths: nil, mouse: mouse)
+        source.start()
+        defer { source.stop() }
+        source.store.receive(EngineSnapshot(records: [
+            SessionRecord(meta: SessionMeta(id: parent, name: "Release 2.5", isRunning: false), log: finished),
+            SessionRecord(meta: SessionMeta(id: child, name: "Pick colors", isRunning: true, parentSessionId: parent), log: nil),
+        ]))
+        #expect(source.store.sessions.first { $0.id == parent }?.reason == .waitingForChildren)
+
+        // What the source hears, on the main queue.
+        await Self.mainQueueRuns()
+        let blue = NagaColors.Color(red: 0, green: 0, blue: 255), green = NagaColors.Color(red: 0, green: 255, blue: 0)
+        #expect(mouse.told == [.show(NagaColors(wheel: green, logo: .off, side: blue))])
+    }
+
     @MainActor private final class Installed {
         var value = false
     }

@@ -1539,8 +1539,9 @@ logo's. Otherwise the side buttons are blue while a session runs, else green whe
 or red when it stopped: it failed, was interrupted or stopped responding. As each session ends, the one that ended
 before it moves to the scroll wheel, and the one before that to the logo, so they show the last three to end, the
 newest on the side buttons; while a session runs, the scroll wheel and the logo show the last two. A session counts by
-its latest turn, and keeps counting once it's no longer in **Done** or **Stopped**, until newer ends push it off. The
-side plate's seven or twelve numbers light as one.
+its latest turn, and keeps counting once it's no longer in **Done** or **Stopped**, until newer ends push it off. One
+that finished while sessions it started still run counts as finished, though **Nest Sessions Under Their Parents** lists
+it in **Running**, waiting for them. The side plate's seven or twelve numbers light as one.
 
 It needs no permission, and without the mouse it does nothing: a second after you plug the mouse in, or switch a KVM
 back to your Mac, the lights show your sessions again. The mouse may go back to its own lighting by itself, as it may
