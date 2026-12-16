@@ -1548,6 +1548,11 @@ when you log in after your Mac slept; BriefBar sets the lights again as soon as 
 minutes. It turns them off when you turn this off, turn GitHub Copilot off or quit; unplug the mouse and plug it in
 again for its own lighting.
 
+While it's on, choose each color under it, with the Mac's color panel: **Needs You**, **Running**, **Finished** and
+**Stopped**, yellow, blue, green and red at first. **Reset Colors** brings those back. The logo's and the side buttons'
+LEDs show colors differently from the scroll wheel's, so BriefBar tunes each color for them, to look as it does on the
+scroll wheel: yellow, say, takes less green there.
+
 ### GitHub
 
 The item shows a symbol and count for each group you can act on: orange 👁 to review, orange ✋ changes
@@ -1824,7 +1829,7 @@ messages say while you share your screen; Azure DevOps' **Notifications** and **
 | | Show Relayed Questions Once | off by default: a question or plan that a coordinating session asks you for another session shows once, on the coordinating session (see [GitHub Copilot](#github-copilot)) |
 | | Nest Sessions Under Their Parents | off by default: a session that another session started shows under it, as in the Copilot app's sidebar, or with a ↳ tag when it's in another group (see [GitHub Copilot](#github-copilot)) |
 | | Show Context Usage | off by default: how full each session's context window is |
-| | Show Sessions on a Razer Naga | off by default: a Razer Naga Trinity's lights show what your sessions do (see [Your sessions on a Razer Naga](#your-sessions-on-a-razer-naga)) |
+| | Show Sessions on a Razer Naga | off by default: a Razer Naga Trinity's lights show what your sessions do, in the colors you choose under it (see [Your sessions on a Razer Naga](#your-sessions-on-a-razer-naga)) |
 | GitHub | Refresh Every | 1, 2 (default), 5 or 15 minutes: one request for each account each time |
 | Links & Summaries | Show Links | off by default (see [Links](#links)) |
 | | Summaries | off by default, and only with Show Links on: when it writes them, as you open one or only when you ask, and the model (see [Azure DevOps](#azure-devops)) |

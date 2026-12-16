@@ -19,6 +19,7 @@ final class AppSettings: ObservableObject {
         static let showRelayedQuestionsOnce = "copilot.showRelayedQuestionsOnce"
         static let nestSessions = "copilot.nestSessions"
         static let showOnRazerNaga = "copilot.showOnRazerNaga"
+        static let razerNagaColors = "copilot.razerNagaColors"
         static let cleared = "copilot.clearedSessions"
         static let viewed = "copilot.acknowledgedSessions"
     }
@@ -51,6 +52,17 @@ final class AppSettings: ObservableObject {
     @Published var showOnRazerNaga: Bool {
         didSet { defaults.set(showOnRazerNaga, forKey: Key.showOnRazerNaga) }
     }
+    /// The colors it shows them in; the preferences keep only colors you chose.
+    @Published var nagaPalette: NagaPalette {
+        didSet {
+            let saved = nagaPalette.saved
+            if saved.isEmpty {
+                defaults.removeObject(forKey: Key.razerNagaColors)
+            } else {
+                defaults.set(saved, forKey: Key.razerNagaColors)
+            }
+        }
+    }
     /// Session ID → when the user last clicked Clear for its finished/stopped state.
     @Published private(set) var cleared: [String: Date]
     @Published private(set) var viewed: [String: Date]
@@ -64,6 +76,7 @@ final class AppSettings: ObservableObject {
         showRelayedQuestionsOnce = defaults.bool(forKey: Key.showRelayedQuestionsOnce)
         nestSessions = defaults.bool(forKey: Key.nestSessions)
         showOnRazerNaga = defaults.bool(forKey: Key.showOnRazerNaga)
+        nagaPalette = NagaPalette(saved: defaults.dictionary(forKey: Key.razerNagaColors) as? [String: String] ?? [:])
 
         // Old acknowledgments include automatic dismissals just from viewing a session.
         // Keep them only as viewed markers, used while the option is on, never as explicit clears.

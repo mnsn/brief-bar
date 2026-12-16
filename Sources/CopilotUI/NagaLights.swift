@@ -24,7 +24,10 @@ final class NagaLights {
         guard mouse != nil, observers.isEmpty else { return }
         // After the change: a @Published value emits before it's set.
         store.$sessions.map { _ in () }
-            .merge(with: store.$hasLoaded.map { _ in () }, settings.$showOnRazerNaga.map { _ in () })
+            .merge(
+                with: store.$hasLoaded.map { _ in () }, settings.$showOnRazerNaga.map { _ in () },
+                settings.$nagaPalette.map { _ in () }
+            )
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in MainActor.assumeIsolated { self?.update() } }
             .store(in: &observers)
@@ -39,7 +42,7 @@ final class NagaLights {
 
     private func update() {
         guard let mouse, settings.showOnRazerNaga, store.hasLoaded else { return turnOff() }
-        let colors = NagaColors(SessionLights(store.sessions))
+        let colors = NagaColors(SessionLights(store.sessions), palette: settings.nagaPalette)
         guard colors != shown else { return }
         shown = colors
         mouse.show(colors)
@@ -52,26 +55,56 @@ final class NagaLights {
     }
 }
 
-extension NagaColors {
-    init(_ lights: SessionLights) {
-        self.init(
-            wheel: lights.wheel.color(onWheel: true), logo: lights.logo.color(onWheel: false),
-            side: lights.side.color(onWheel: false)
-        )
+/// The color each state shows in on the mouse, as you choose them for Show Sessions on a Razer Naga: yellow while a
+/// session needs you, blue while one runs, green for one that finished and red for one that stopped, unless you chose
+/// others.
+struct NagaPalette: Equatable {
+    var needsYou = NagaColors.Color(red: 255, green: 255, blue: 0)
+    var running = NagaColors.Color(red: 0, green: 0, blue: 255)
+    var finished = NagaColors.Color(red: 0, green: 255, blue: 0)
+    var stopped = NagaColors.Color(red: 255, green: 0, blue: 0)
+
+    subscript(light: SessionLights.Light) -> NagaColors.Color {
+        switch light {
+        case .off: .off
+        case .needsYou: needsYou
+        case .running: running
+        case .finished: finished
+        case .stopped: stopped
+        }
+    }
+
+    /// From the preferences, where each color is six hex digits by its state's name: one that's missing, or can't be
+    /// read, is its state's own.
+    init(saved: [String: String] = [:]) {
+        func color(_ name: String) -> NagaColors.Color? {
+            guard let hex = saved[name], hex.count == 6, hex.allSatisfy(\.isHexDigit), let value = UInt32(hex, radix: 16)
+            else { return nil }
+            return NagaColors.Color(red: UInt8(value >> 16 & 0xFF), green: UInt8(value >> 8 & 0xFF), blue: UInt8(value & 0xFF))
+        }
+        needsYou = color("needsYou") ?? needsYou
+        running = color("running") ?? running
+        finished = color("finished") ?? finished
+        stopped = color("stopped") ?? stopped
+    }
+
+    /// As the preferences keep it: only the colors you chose, for the states whose color isn't their own.
+    var saved: [String: String] {
+        let own = NagaPalette()
+        let colors = [
+            ("needsYou", needsYou, own.needsYou), ("running", running, own.running), ("finished", finished, own.finished),
+            ("stopped", stopped, own.stopped),
+        ]
+        var saved: [String: String] = [:]
+        for (name, color, ownColor) in colors where color != ownColor {
+            saved[name] = String(format: "%02X%02X%02X", color.red, color.green, color.blue)
+        }
+        return saved
     }
 }
 
-extension SessionLights.Light {
-    /// Yellow while a session needs you, blue while one runs, green for one that finished, red for one that stopped, as
-    /// they look on the Trinity: with all the green the scroll wheel's yellow takes, the logo's and the side buttons'
-    /// look lime, and the blue, only ever on the side buttons, looks purple without a little green.
-    func color(onWheel: Bool) -> NagaColors.Color {
-        switch self {
-        case .off: .off
-        case .needsYou: NagaColors.Color(red: 255, green: onWheel ? 255 : 150, blue: 0)
-        case .running: NagaColors.Color(red: 0, green: 18, blue: 255)
-        case .finished: NagaColors.Color(red: 0, green: 255, blue: 0)
-        case .stopped: NagaColors.Color(red: 255, green: 0, blue: 0)
-        }
+extension NagaColors {
+    init(_ lights: SessionLights, palette: NagaPalette) {
+        self.init(wheel: palette[lights.wheel], logo: palette[lights.logo], side: palette[lights.side])
     }
 }

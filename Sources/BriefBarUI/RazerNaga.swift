@@ -34,6 +34,18 @@ package struct NagaColors: Sendable, Equatable {
     static let off = NagaColors(wheel: .off, logo: .off, side: .off)
 }
 
+extension NagaColors.Color {
+    /// What the logo's and the side buttons' LEDs take to look like this does on the scroll wheel's, as tuned on a
+    /// Trinity: their green outshines their red, so where the two mix they take less green, and yellow, (255, 255, 0),
+    /// which looks lime there, takes (255, 150, 0); and where blue leads they take a little green, so blue, (0, 0, 255),
+    /// which looked purple on the side buttons, takes (0, 18, 255). Green and red alone stay as they are.
+    var onLogoOrSide: NagaColors.Color {
+        let red = Double(red), green = Double(green), blue = Double(blue)
+        let tuned = green - min(red, green) * 105 / 255 + max(blue - max(red, green), 0) * 18 / 255
+        return NagaColors.Color(red: self.red, green: UInt8(min(max(tuned.rounded(), 0), 255)), blue: self.blue)
+    }
+}
+
 /// A mouse whose lights BriefBar sets: a Razer Naga Trinity, plugged in or not, or a test's stand-in.
 @MainActor
 package protocol NagaLighting: AnyObject {
@@ -72,10 +84,11 @@ package enum NagaReport {
     /// Puts the lights in the mode that shows a frame, which each frame needs first.
     static let frameMode = report(command: 0x02, arguments: [0x00, 0x00, 0x08, 0x00, 0x00, 0x00])
 
-    /// A frame of colors, the scroll wheel's, the logo's, then the side buttons', which the mouse doesn't keep.
+    /// A frame of colors, the scroll wheel's, the logo's, then the side buttons', which the mouse doesn't keep: the
+    /// logo's and the side buttons' tuned to look as they do on the scroll wheel (`Color.onLogoOrSide`).
     package static func frame(_ colors: NagaColors) -> [UInt8] {
-        let colors = [colors.wheel, colors.logo, colors.side].flatMap { [$0.red, $0.green, $0.blue] }
-        return report(command: 0x03, arguments: [0x00, 0x00, 0x00, 0x00, 0x02] + colors)
+        let lights = [colors.wheel, colors.logo.onLogoOrSide, colors.side.onLogoOrSide]
+        return report(command: 0x03, arguments: [0x00, 0x00, 0x00, 0x00, 0x02] + lights.flatMap { [$0.red, $0.green, $0.blue] })
     }
 
     /// A report in the lights' command class, 0x0F, with the transaction ID the Trinity takes them with, 0x1F: a
