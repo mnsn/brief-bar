@@ -45,23 +45,33 @@ package final class CopilotSource: BriefBarSource {
     private let services: AppServices
     let settings: AppSettings
     let store: SessionStore
+    /// Show Sessions on a Razer Naga.
+    private let naga: NagaLights
     private var linkObservers: Set<AnyCancellable> = []
     /// What `--render` read, for its other pictures.
     private var rendered: EngineSnapshot?
 
-    package convenience init(services: AppServices) {
+    /// - Parameter mouse: the Razer Naga Trinity whose lights show the sessions, with Show Sessions on a Razer Naga on:
+    ///   only the app itself passes it, never `--render` or the demo.
+    package convenience init(services: AppServices, mouse: (any NagaLighting)? = nil) {
         // The demo reads only made-up data, never your own, and its sessions are the app's, never the CLI's.
-        self.init(services: services, paths: services.isDemo ? CopilotPaths.overridden() : CopilotPaths.default())
+        self.init(
+            services: services, paths: services.isDemo ? CopilotPaths.overridden() : CopilotPaths.default(), mouse: mouse
+        )
     }
 
     /// With the Copilot folder it reads, such as a test's, and, for a test, whether the Copilot app is on this Mac.
-    init(services: AppServices, paths: CopilotPaths?, isAppInstalled: (@MainActor () -> Bool)? = nil) {
+    init(
+        services: AppServices, paths: CopilotPaths?, mouse: (any NagaLighting)? = nil,
+        isAppInstalled: (@MainActor () -> Bool)? = nil
+    ) {
         self.services = services
         settings = AppSettings(defaults: services.defaults)
         store = SessionStore(
             settings: settings, paths: paths, sentTasks: services.sentTasks,
             isAppInstalled: isAppInstalled ?? { [isDemo = services.isDemo] in isDemo || CopilotApp.isInstalled }
         )
+        naga = NagaLights(mouse: mouse, settings: settings, store: store)
     }
 
     private func environment<V: View>(_ view: V) -> some View {
@@ -77,6 +87,7 @@ package final class CopilotSource: BriefBarSource {
 
     package func start() {
         store.start()
+        naga.start()
         tellStories()
         tellDemoUpdates()
         // After the change: a @Published value emits before it's set.
@@ -129,6 +140,8 @@ package final class CopilotSource: BriefBarSource {
 
     package func stop() {
         linkObservers.removeAll()
+        // The mouse's lights go off, as they'd show sessions it no longer follows.
+        naga.stop()
         // Ask… of its sessions stops, and what they were asked and answered goes, as their summaries go with what it said:
         // every session's, one that left its list since it was asked too, such as one archived meanwhile, but the tasks
         // BriefBar sent, which Azure DevOps lists.
