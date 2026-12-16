@@ -1531,6 +1531,23 @@ wherever the session shows, until you dismiss them, BriefBar quits, or Send Work
 turning GitHub Copilot off stops and forgets them too, but for the tasks BriefBar sent. The
 widgets show neither, and the demo makes its answers up.
 
+#### Your sessions on a Razer Naga
+
+**Show Sessions on a Razer Naga**, off by default, lights a Razer Naga Trinity by what your sessions do, while BriefBar
+runs. While a session needs you, all three of its lights are yellow: the side buttons', the scroll wheel's and the
+logo's. Otherwise the side buttons are blue while a session runs, else green when the latest session to end finished,
+or red when it stopped: it failed, was interrupted or stopped responding. As each session ends, the one that ended
+before it moves to the scroll wheel, and the one before that to the logo, so they show the last three to end, the
+newest on the side buttons; while a session runs, the scroll wheel and the logo show the last two. A session counts by
+its latest turn, and keeps counting once it's no longer in **Done** or **Stopped**, until newer ends push it off. The
+side plate's seven or twelve numbers light as one.
+
+It needs no permission, and without the mouse it does nothing: a second after you plug the mouse in, or switch a KVM
+back to your Mac, the lights show your sessions again. The mouse may go back to its own lighting by itself, as it may
+when you log in after your Mac slept; BriefBar sets the lights again as soon as a session changes, and every two
+minutes. It turns them off when you turn this off, turn GitHub Copilot off or quit; unplug the mouse and plug it in
+again for its own lighting.
+
 ### GitHub
 
 The item shows a symbol and count for each group you can act on: orange 👁 to review, orange ✋ changes
@@ -1807,6 +1824,7 @@ messages say while you share your screen; Azure DevOps' **Notifications** and **
 | | Show Relayed Questions Once | off by default: a question or plan that a coordinating session asks you for another session shows once, on the coordinating session (see [GitHub Copilot](#github-copilot)) |
 | | Nest Sessions Under Their Parents | off by default: a session that another session started shows under it, as in the Copilot app's sidebar, or with a ↳ tag when it's in another group (see [GitHub Copilot](#github-copilot)) |
 | | Show Context Usage | off by default: how full each session's context window is |
+| | Show Sessions on a Razer Naga | off by default: a Razer Naga Trinity's lights show what your sessions do (see [Your sessions on a Razer Naga](#your-sessions-on-a-razer-naga)) |
 | GitHub | Refresh Every | 1, 2 (default), 5 or 15 minutes: one request for each account each time |
 | Links & Summaries | Show Links | off by default (see [Links](#links)) |
 | | Summaries | off by default, and only with Show Links on: when it writes them, as you open one or only when you ask, and the model (see [Azure DevOps](#azure-devops)) |

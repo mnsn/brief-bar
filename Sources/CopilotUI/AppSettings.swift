@@ -18,6 +18,7 @@ final class AppSettings: ObservableObject {
         static let moveViewedToIdle = "copilot.moveViewedToIdle"
         static let showRelayedQuestionsOnce = "copilot.showRelayedQuestionsOnce"
         static let nestSessions = "copilot.nestSessions"
+        static let showOnRazerNaga = "copilot.showOnRazerNaga"
         static let cleared = "copilot.clearedSessions"
         static let viewed = "copilot.acknowledgedSessions"
     }
@@ -46,6 +47,10 @@ final class AppSettings: ObservableObject {
     @Published var nestSessions: Bool {
         didSet { defaults.set(nestSessions, forKey: Key.nestSessions) }
     }
+    /// Opt-in: a Razer Naga Trinity's lights show what the sessions do (`NagaLights`).
+    @Published var showOnRazerNaga: Bool {
+        didSet { defaults.set(showOnRazerNaga, forKey: Key.showOnRazerNaga) }
+    }
     /// Session ID → when the user last clicked Clear for its finished/stopped state.
     @Published private(set) var cleared: [String: Date]
     @Published private(set) var viewed: [String: Date]
@@ -58,6 +63,7 @@ final class AppSettings: ObservableObject {
         moveViewedToIdle = defaults.bool(forKey: Key.moveViewedToIdle)
         showRelayedQuestionsOnce = defaults.bool(forKey: Key.showRelayedQuestionsOnce)
         nestSessions = defaults.bool(forKey: Key.nestSessions)
+        showOnRazerNaga = defaults.bool(forKey: Key.showOnRazerNaga)
 
         // Old acknowledgments include automatic dismissals just from viewing a session.
         // Keep them only as viewed markers, used while the option is on, never as explicit clears.

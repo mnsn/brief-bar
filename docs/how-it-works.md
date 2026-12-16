@@ -5057,6 +5057,22 @@ it applies. A few more details:
   (`session_context_usage`): the tokens the conversation takes up, as a share of the model's
   limit. Copilot compacts a conversation at about 80% of the limit, so the percentage turns
   orange from 70%. Sessions the app hasn't measured show nothing.
+- **Show Sessions on a Razer Naga**, off by default, sets a Razer Naga Trinity's three lights (USB 1532:0067), its
+  scroll wheel's, its logo's and its side buttons', from the sessions BriefBar lists (`SessionLights`, `NagaLights`):
+  all yellow while one needs you; else the side buttons blue while one runs, and the sessions whose latest turn ended,
+  newest first by when it ended, green for finished and red for failed, interrupted or stopped responding, whether or
+  not they're still highlighted. BriefBar sends what OpenRazer's driver does (`RazerNagaTrinity`): HID Set Report class
+  requests for feature report 0 of the mouse's first interface, on its default control pipe, each followed by Get
+  Report for its status, through IOUSBLib, without opening the mouse. The first puts the lights in the mode that shows
+  a frame, the next sends a frame of the three colors, which the mouse shows until it's unplugged, and doesn't keep.
+  Opening the mouse or any of its HID interfaces would need Input Monitoring, which lets an app read what you type, so
+  BriefBar doesn't, and needs no permission. Yellow takes less green on the logo and the side buttons (255, 150, 0)
+  than on the scroll wheel (255, 255, 0), whose LEDs differ, and the side buttons' blue a little green (0, 18, 255),
+  without which it looks purple. On a queue of its own, it sends a frame when the colors change, a second after a
+  Trinity is plugged in, and every two minutes, since the mouse may go back to its own lighting by itself, as it did a
+  few seconds after logging in once the Mac had slept while a KVM switch had the mouse: the same frame again doesn't
+  show. It sends a frame of black when you turn the setting or GitHub Copilot off, or quit. Without the mouse there's
+  nothing to send to. Only the app itself sets the lights: never the demo, `--render`, the command line or a test.
 - Clicking a session opens it through the Copilot app's `ghapp://sessions/<id>` link. Without the app
   (`CopilotApp.isInstalled`: nothing on the Mac opens `ghapp://` links), the sessions are the Copilot
   CLI's, and one opens with the CLI instead (`CLISession`), looked at again on each click. A session a

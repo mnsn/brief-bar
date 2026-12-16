@@ -178,6 +178,61 @@ import Testing
         let description: String
     }
 
+    /// A Razer Naga, as what it's told.
+    @MainActor private final class StandInMouse: NagaLighting {
+        enum Told: Equatable {
+            case show(NagaColors)
+            case turnOff
+        }
+
+        private(set) var told: [Told] = []
+
+        func show(_ colors: NagaColors) { told.append(.show(colors)) }
+        func turnOff() { told.append(.turnOff) }
+    }
+
+    /// With Show Sessions on a Razer Naga on, the mouse shows the sessions as they change: all yellow while one needs you,
+    /// then, once it finished, green on the side buttons. It goes dark as the setting is turned off, and as Copilot stops,
+    /// as when BriefBar quits; until the setting's on, it's told nothing.
+    @Test func aRazerNagaShowsTheSessionsWhileItsOn() async throws {
+        let id = "5e2a9c41-7d3b-4f86-b0e1-9c4d2a7f3e21"
+        let at = Date().addingTimeInterval(-120)
+        var asking = SessionLogState()
+        asking.apply(LogEvent(timestamp: at, kind: .userMessage))
+        asking.apply(LogEvent(timestamp: at.addingTimeInterval(1), kind: .toolStart(.init(
+            callId: "q", name: "ask_user", question: "Which color?"
+        ))))
+        var finished = SessionLogState()
+        finished.apply(LogEvent(timestamp: at, kind: .userMessage))
+        finished.apply(LogEvent(timestamp: at.addingTimeInterval(2), kind: .turnEnd(isSubagent: false)))
+        let mouse = StandInMouse()
+        let source = CopilotSource(services: AppServices(defaults: MemoryDefaults(), isDemo: false), paths: nil, mouse: mouse)
+        source.start()
+        source.store.receive(EngineSnapshot(records: [
+            SessionRecord(meta: SessionMeta(id: id, name: "Pick colors", isRunning: true), log: asking),
+        ]))
+        await Self.mainQueueRuns()
+        #expect(mouse.told.isEmpty)
+
+        let yellow = NagaColors.Color(red: 255, green: 150, blue: 0), green = NagaColors.Color(red: 0, green: 255, blue: 0)
+        let finishedLights = StandInMouse.Told.show(NagaColors(wheel: .off, logo: .off, side: green))
+        source.settings.showOnRazerNaga = true
+        try await Self.until("the mouse to say a session needs you") {
+            mouse.told == [.show(NagaColors(wheel: .init(red: 255, green: 255, blue: 0), logo: yellow, side: yellow))]
+        }
+        source.store.receive(EngineSnapshot(records: [
+            SessionRecord(meta: SessionMeta(id: id, name: "Pick colors", isRunning: false), log: finished),
+        ]))
+        try await Self.until("the mouse to say the session finished") { mouse.told.last == finishedLights }
+
+        source.settings.showOnRazerNaga = false
+        try await Self.until("the mouse to go dark") { mouse.told.last == .turnOff }
+        source.settings.showOnRazerNaga = true
+        try await Self.until("the mouse to show the sessions again") { mouse.told.last == finishedLights }
+        source.stop()
+        #expect(mouse.told.last == .turnOff)
+    }
+
     @MainActor private final class Installed {
         var value = false
     }

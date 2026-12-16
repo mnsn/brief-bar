@@ -89,8 +89,11 @@ final class AppModel: ObservableObject {
         if !demo && !rendering {
             services.pullRequestOrder.namer = MissionNamer()
         }
-        // Only the app itself reads Notification Center for pull requests sent in chats.
-        sources = SourceCatalog.sources(services: services, chats: demo || rendering ? .inert : .notificationCenter())
+        // Only the app itself reads Notification Center for pull requests sent in chats, and lights a Razer Naga.
+        let live = !demo && !rendering
+        sources = SourceCatalog.sources(
+            services: services, chats: live ? .notificationCenter() : .inert, mouse: live ? RazerNagaTrinity() : nil
+        )
         var choices = SourceChoices.load(from: defaults)
         if demo {
             for source in sources { choices.turnOn(source.id, version: source.description.version) }
